@@ -1,0 +1,17 @@
+{
+  "hash": "5274ce57594cb6666fee1e2eea191d08",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\ntitle: \"Test Notebook\"\n---\n\n\n::: {.cell}\n\n```{.r .cell-code .hidden}\nplot(1:10)\n```\n\n::: {.cell-output-display}\n![](test_files/figure-html/unnamed-chunk-1-1.png){width=672}\n:::\n:::\n",
+    "supporting": [
+      "test_files"
+    ],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {},
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}

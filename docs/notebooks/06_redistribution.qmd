@@ -1,0 +1,890 @@
+---
+title: "Redistribution: A Possible Solution"
+---
+
+```{r}
+
+knitr::opts_knit$set(root.dir = here::here())
+
+
+```
+
+* Analysis uses straight-line distances
+
+```{r}
+
+library(tidyverse)
+library(sf)
+library(spatstat)
+library(mapview)
+
+set.seed(6805)
+
+
+
+dc_full_df <- st_read(
+  "./data/processed/dc_full_df.geojson"
+)
+
+all_pharmacies <- st_read(
+  "./data/processed/all_pharmacies.geojson"
+)
+
+pop_centers_sf <- st_read(
+  "./data/processed/pop_centers.geojson"
+)
+
+wards <- st_read(
+  "./data/raw/DC_wards_2022.geojson"
+)
+
+```
+
+```{r}
+
+dc_boundary <- wards %>%
+  st_union() %>%
+  st_as_sf()
+
+dc_window <- as.owin(
+  st_geometry(st_transform(dc_boundary, 26918))
+)
+
+dc_pharmacies <- all_pharmacies %>%
+  filter(source == "DC Licensing Data") %>%
+  st_transform(26918)
+
+external_pharmacies <- all_pharmacies %>%
+  filter(source == "OpenStreetMap") %>%
+  st_transform(26918)
+
+access_centroids <- pop_centers_sf %>%
+  st_transform(26918) %>%
+  left_join(
+    dc_full_df %>%
+      st_drop_geometry() %>%
+      dplyr::select(GEOID, total_populationE),
+    by = "GEOID"
+  )
+
+```
+
+
+```{r}
+nrow(dc_pharmacies)
+nrow(external_pharmacies)
+nrow(access_centroids)
+
+sum(is.na(access_centroids$total_populationE))
+sum(access_centroids$total_populationE)
+
+
+
+```
+
+
+```{r}
+observed_pharmacies <- bind_rows(
+  dc_pharmacies,
+  external_pharmacies
+)
+
+observed_distance_matrix <- st_distance(
+  access_centroids,
+  observed_pharmacies
+)
+
+dim(observed_distance_matrix)
+
+```
+
+
+```{r}
+
+access_centroids <- access_centroids %>%
+  mutate(
+    nearest_distance_m = apply(
+      observed_distance_matrix, 1, min
+    ),
+    nearest_distance_miles = nearest_distance_m / 1609.344
+  )
+
+summary(access_centroids$nearest_distance_miles)
+
+```
+
+
+```{r}
+
+observed_mean_distance <- weighted.mean(
+  access_centroids$nearest_distance_miles,
+  w = access_centroids$total_populationE
+)
+
+observed_mean_distance
+
+```
+
+
+```{r}
+
+population_sf <- dc_full_df %>%
+  st_transform(26918) %>%
+  dplyr::select(
+    GEOID,
+    total_populationE,
+    population_density
+  )
+
+population_im <- as.im(
+  function(x, y) {
+
+    points_sf <- tibble(x = x, y = y) %>%
+      st_as_sf(coords = c("x", "y"), crs = 26918)
+
+    tract_idx <- st_intersects(points_sf, population_sf)
+
+    sapply(tract_idx, function(idx) {
+      if (length(idx) == 0) {
+        return(0)
+      }
+
+      population_sf$population_density[idx[1]]
+    })
+  },
+  W = dc_window,
+  dimyx = 256
+)
+
+```
+
+
+```{r}
+
+pharmacy_ppp <- as.ppp(
+  st_geometry(dc_pharmacies),
+  W = dc_window
+)
+
+plot(
+  population_im,
+  main = "Population Density and Existing Pharmacies"
+)
+
+plot(
+  pharmacy_ppp,
+  add = TRUE,
+  pch = 19,
+  cols = "white"
+)
+
+```
+
+
+```{r}
+
+set.seed(6805)
+
+simulated_pharmacy_ppp <- rpoint(
+  n = nrow(dc_pharmacies),
+  f = population_im,
+  win = dc_window
+)
+
+```
+
+
+```{r}
+
+par(mfrow = c(1, 2))
+
+plot(
+  pharmacy_ppp,
+  main = "Observed Pharmacy Distribution",
+  pch = 19
+)
+
+plot(
+  simulated_pharmacy_ppp,
+  main = "Simulated Pharmacy Distribution",
+  pch = 19
+)
+
+par(mfrow = c(1, 1))
+
+```
+
+
+```{r}
+
+simulated_pharmacies_sf <- tibble(
+  x = simulated_pharmacy_ppp$x,
+  y = simulated_pharmacy_ppp$y
+) %>%
+  st_as_sf(
+    coords = c("x", "y"),
+    crs = 26918
+  )
+
+```
+
+
+```{r}
+simulated_all_pharmacies <- bind_rows(
+  simulated_pharmacies_sf,
+  external_pharmacies
+)
+
+nrow(simulated_all_pharmacies)
+
+```
+
+
+```{r}
+
+simulated_distance_matrix <- st_distance(
+  access_centroids,
+  simulated_all_pharmacies
+)
+
+simulated_nearest_miles <- apply(
+  simulated_distance_matrix, 1, min
+) / 1609.344
+
+simulated_mean_distance <- weighted.mean(
+  simulated_nearest_miles,
+  w = access_centroids$total_populationE
+)
+
+```
+
+
+```{r}
+
+tibble(
+  observed = observed_mean_distance,
+  simulated = simulated_mean_distance,
+  difference = simulated_mean_distance -
+    observed_mean_distance,
+  pct_improvement = 100 *
+    (observed_mean_distance - simulated_mean_distance) /
+    observed_mean_distance
+)
+
+```
+
+
+```{r}
+
+external_distance_matrix <- st_distance(
+  access_centroids,
+  external_pharmacies
+)
+
+external_nearest_m <- apply(
+  external_distance_matrix, 1, min
+)
+```
+
+
+```{r}
+# simulation
+
+simulate_accessibility <- function() {
+
+  # Redistribute the 110 DC pharmacies
+  sim_ppp <- rpoint(
+    n = nrow(dc_pharmacies),
+    f = population_im,
+    win = dc_window
+  )
+
+  # Convert simulated locations to sf
+  sim_sf <- tibble(
+    x = sim_ppp$x,
+    y = sim_ppp$y
+  ) %>%
+    st_as_sf(coords = c("x", "y"), crs = 26918)
+
+  # Calculate distances to simulated DC pharmacies
+  sim_distance_matrix <- st_distance(
+    access_centroids,
+    sim_sf
+  )
+
+  sim_nearest_m <- apply(
+    sim_distance_matrix, 1, min
+  )
+
+  # Find nearest pharmacy, including external pharmacies
+  nearest_m <- pmin(
+    sim_nearest_m,
+    external_nearest_m
+  )
+
+  # Calculate population-weighted mean distance in miles
+  weighted.mean(
+    nearest_m / 1609.344,
+    w = access_centroids$total_populationE
+  )
+}
+
+
+```
+
+
+```{r}
+
+set.seed(6805)
+
+simulate_accessibility()
+
+```
+
+
+```{r}
+
+set.seed(6805)
+
+n_sim <- 1000
+
+system.time({
+  simulated_mean_distances <- replicate(
+    n_sim,
+    simulate_accessibility()
+  )
+})
+
+```
+
+
+```{r}
+
+summary(simulated_mean_distances)
+
+quantile(
+  simulated_mean_distances,
+  probs = c(0.025, 0.5, 0.975)
+)
+
+observed_mean_distance
+
+```
+
+
+```{r}
+
+100 * mean(
+  simulated_mean_distances < observed_mean_distance
+)
+
+```
+
+
+```{r}
+# monte carlo with n=100,000
+
+set.seed(6805)
+
+n_sim <- 10000
+
+system.time({
+  simulated_mean_distances <- replicate(
+    n_sim,
+    simulate_accessibility()
+  )
+})
+
+
+```
+
+
+```{r}
+
+redistribution_results <- tibble(
+  observed = observed_mean_distance,
+  expected = mean(simulated_mean_distances),
+  difference = observed - expected,
+  pct_improvement = 100 * difference / observed,
+  lower_95 = quantile(simulated_mean_distances, 0.025),
+  upper_95 = quantile(simulated_mean_distances, 0.975),
+  pct_better = 100 * mean(
+    simulated_mean_distances < observed
+  )
+)
+
+print(redistribution_results, width = Inf)
+
+```
+
+
+```{r}
+
+write_csv(
+  tibble(mean_distance = simulated_mean_distances),
+  "data/processed/redistribution_simulations.csv"
+)
+
+```
+
+
+```{r}
+
+redistribution_mc_plot <- ggplot(
+  tibble(mean_distance = simulated_mean_distances),
+  aes(x = mean_distance)
+) +
+  geom_histogram(
+    bins = 40,
+    fill = "#4189f452",
+    color = "white"
+  ) +
+  geom_vline(
+    aes(
+      xintercept = mean(simulated_mean_distances),
+      color = "Expected",
+      linetype = "Expected"
+    ),
+    linewidth = 1,
+    key_glyph = "path"
+  ) +
+  geom_vline(
+    aes(
+      xintercept = observed_mean_distance,
+      color = "Observed",
+      linetype = "Observed"
+    ),
+    linewidth = 1.2,
+    key_glyph = "path"
+  ) +
+  scale_color_manual(
+    name = NULL,
+    values = c(
+      "Expected" = "#4188f4",
+      "Observed" = "#fb504a"
+    )
+  ) +
+  scale_linetype_manual(
+    name = NULL,
+    values = c(
+      "Expected" = "solid",
+      "Observed" = "dashed"
+    )
+  ) +
+  labs(
+    title = "Geographic Accessibility Under Pharmacy Redistribution",
+    subtitle = paste0(
+      scales::comma(n_sim),
+      " population-weighted Monte Carlo simulations"
+    ),
+    x = "Population-Weighted Mean Distance to Nearest Pharmacy (Miles)",
+    y = "Frequency"
+  ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(
+      face = "bold", size = 18, hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      size = 12, hjust = 0.5
+    ),
+    axis.text = element_text(size = 11),
+    axis.title = element_text(size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom",
+    legend.text = element_text(size = 11),
+    legend.key.width = grid::unit(2, "cm")
+  )
+
+redistribution_mc_plot
+
+```
+
+
+
+```{r}
+ggsave(
+  "figures/pharmacy_redistribution_monte_carlo.png",
+  plot = redistribution_mc_plot,
+  width = 10,
+  height = 6,
+  units = "in",
+  dpi = 400,
+  bg = "white"
+)
+
+
+```
+
+# Now, Accessibility per Tract
+
+```{r}
+
+simulate_tract_accessibility <- function() {
+
+  sim_ppp <- rpoint(
+    n = nrow(dc_pharmacies),
+    f = population_im,
+    win = dc_window
+  )
+
+  sim_sf <- tibble(
+    x = sim_ppp$x,
+    y = sim_ppp$y
+  ) %>%
+    st_as_sf(coords = c("x", "y"), crs = 26918)
+
+  sim_distance_matrix <- st_distance(
+    access_centroids,
+    sim_sf
+  )
+
+  sim_nearest_m <- apply(
+    sim_distance_matrix, 1, min
+  )
+
+  nearest_m <- pmin(
+    sim_nearest_m,
+    external_nearest_m
+  )
+
+  return(nearest_m / 1609.344)
+}
+
+```
+
+
+
+```{r}
+
+set.seed(6805)
+
+n_sim <- 10000
+
+system.time({
+  simulated_tract_distances <- replicate(
+    n_sim,
+    simulate_tract_accessibility()
+  )
+})
+
+dim(simulated_tract_distances)
+
+```
+
+
+
+```{r}
+access_centroids <- access_centroids %>%
+  mutate(
+    expected_distance_miles = rowMeans(
+      simulated_tract_distances
+    ),
+
+    distance_improvement = nearest_distance_miles -
+      expected_distance_miles,
+
+    pct_improvement = 100 * distance_improvement /
+      nearest_distance_miles,
+
+    probability_improvement = rowMeans(
+      simulated_tract_distances < nearest_distance_miles
+    )
+  )
+
+
+```
+
+
+
+```{r}
+access_centroids %>%
+  st_drop_geometry() %>%
+  summarise(
+    tracts_improved = sum(distance_improvement > 0),
+    tracts_worsened = sum(distance_improvement < 0),
+
+    population_improved = sum(
+      total_populationE[distance_improvement > 0]
+    ),
+
+    pct_population_improved = 100 *
+      population_improved / sum(total_populationE),
+
+    weighted_mean_improvement = weighted.mean(
+      distance_improvement,
+      w = total_populationE
+    )
+  )
+
+
+```
+
+About 50% of residents live in a tract that would benefit.
+
+```{r}
+
+redistribution_map_df <- dc_full_df %>%
+  left_join(
+    access_centroids %>%
+      st_drop_geometry() %>%
+      dplyr::select(
+        GEOID,
+        nearest_distance_miles,
+        expected_distance_miles,
+        distance_improvement,
+        pct_improvement,
+        probability_improvement
+      ),
+    by = "GEOID"
+  )
+
+```
+
+
+
+```{r}
+
+redistribution_map_df <- dc_full_df %>%
+  left_join(
+    access_centroids %>%
+      st_drop_geometry() %>%
+      dplyr::select(
+        GEOID,
+        nearest_distance_miles,
+        expected_distance_miles,
+        distance_improvement,
+        pct_improvement,
+        probability_improvement
+      ),
+    by = "GEOID"
+  )
+
+summary(redistribution_map_df$distance_improvement)
+
+```
+
+
+
+```{r}
+
+max_change <- max(
+  abs(redistribution_map_df$distance_improvement),
+  na.rm = TRUE
+)
+
+redistribution_map <- ggplot() +
+  geom_sf(
+    data = redistribution_map_df,
+    aes(fill = distance_improvement),
+    color = "white",
+    linewidth = 0.15
+  ) +
+  scale_fill_gradient2(
+    low = "#c22159",
+    mid = "#F4F2EF",
+    high = "#4ba0dc",
+    midpoint = 0,
+    limits = c(-max_change, max_change),
+    name = "Expected reduction\nin distance (miles)"
+  ) +
+  labs(
+    title = "Expected Changes in Pharmacy Accessibility",
+    subtitle = "Population-based redistribution of 110 DC pharmacies"
+  ) +
+  theme_void(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(
+      face = "bold", size = 18, hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      size = 12, hjust = 0.5
+    ),
+    legend.position = "right",
+    legend.title = element_text(size = 11),
+    legend.text = element_text(size = 10)
+  )
+
+redistribution_map
+
+```
+
+
+
+```{r}
+
+income_breaks <- quantile(
+  redistribution_map_df$median_incomeE,
+  probs = c(0, 1/3, 2/3, 1),
+  na.rm = TRUE
+)
+
+redistribution_map_df <- redistribution_map_df %>%
+  mutate(
+    income_group = cut(
+      median_incomeE,
+      breaks = income_breaks,
+      labels = c("Low", "Medium", "High"),
+      include.lowest = TRUE
+    )
+  )
+
+```
+
+
+
+```{r}
+
+income_redistribution <- redistribution_map_df %>%
+  st_drop_geometry() %>%
+  group_by(income_group) %>%
+  summarise(
+    n_tracts = n(),
+    population = sum(total_populationE),
+
+    observed_distance = weighted.mean(
+      nearest_distance_miles,
+      total_populationE
+    ),
+
+    expected_distance = weighted.mean(
+      expected_distance_miles,
+      total_populationE
+    ),
+
+    improvement = observed_distance - expected_distance,
+
+    pct_improvement = 100 * improvement / observed_distance,
+
+    pct_population_benefiting = 100 *
+      sum(total_populationE[distance_improvement > 0]) /
+      sum(total_populationE)
+  )
+
+print(income_redistribution, width = Inf)
+
+```
+
+
+
+```{r}
+
+income_redistribution_long <- income_redistribution %>%
+  filter(!is.na(income_group)) %>%
+  pivot_longer(
+    cols = c(observed_distance, expected_distance),
+    names_to = "scenario",
+    values_to = "distance"
+  ) %>%
+  mutate(
+    scenario = factor(
+      scenario,
+      levels = c(
+        "observed_distance",
+        "expected_distance"
+      ),
+      labels = c("Observed", "Simulated")
+    )
+  )
+
+```
+
+
+
+```{r}
+
+income_redistribution_plot <- ggplot(
+  income_redistribution_long,
+  aes(
+    x = income_group,
+    y = distance,
+    fill = scenario
+  )
+) +
+  geom_col(
+    position = position_dodge(width = 0.75),
+    width = 0.65
+  ) +
+  geom_text(
+    aes(label = sprintf("%.3f", distance)),
+    position = position_dodge(width = 0.75),
+    vjust = -0.5,
+    size = 4
+  ) +
+  geom_text(
+    data = income_redistribution %>%
+        filter(!is.na(income_group)),
+    aes(
+        x = income_group,
+        y = pmax(observed_distance, expected_distance) + 0.045,
+        label = if_else(
+        pct_improvement > 0,
+        sprintf("%.1f%% improvement", pct_improvement),
+        sprintf("%.1f%% decline", abs(pct_improvement))
+        ),
+        color = pct_improvement > 0
+    ),
+    inherit.aes = FALSE,
+    fontface = "bold",
+    size = 4.5
+    ) +
+scale_color_manual(
+  values = c(
+    "TRUE" = "#080300",
+    "FALSE" = "#080300"
+  ),
+  guide = "none"
+) +
+  scale_fill_manual(
+    name = NULL,
+    values = c(
+      "Observed" = "#fb914a",
+      "Simulated" = "#4188f4"
+    )
+  ) +
+  scale_y_continuous(
+    limits = c(0, 0.5),
+    expand = expansion(mult = c(0, 0.02))
+  ) +
+  labs(
+    title = "Pharmacy Accessibility by Neighborhood Income",
+    subtitle = "Observed and simulated pharmacy distributions",
+    x = "Neighborhood Income Group",
+    y = "Population-Weighted Mean Distance (Miles)"
+  ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(
+      face = "bold", size = 18, hjust = 0.5
+    ),
+    plot.subtitle = element_text(
+      size = 12, hjust = 0.5
+    ),
+    axis.text = element_text(size = 11),
+    axis.title = element_text(size = 12),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    legend.position = "bottom",
+    legend.text = element_text(size = 11)
+  )
+
+income_redistribution_plot
+
+```
+
+
+
+```{r}
+
+ggsave(
+  "figures/pharmacy_redistribution_by_income.png",
+  plot = income_redistribution_plot,
+  width = 10,
+  height = 6,
+  units = "in",
+  dpi = 400,
+  bg = "white"
+)
+
+```
+

@@ -1,9 +1,13 @@
 ---
 title: "Redistribution: A Possible Solution"
-format:
-    html:
-        embed-resources: true
 ---
+
+```{r}
+
+knitr::opts_knit$set(root.dir = here::here())
+
+
+```
 
 * Analysis uses straight-line distances
 
@@ -16,20 +20,22 @@ library(mapview)
 
 set.seed(6805)
 
+
+
 dc_full_df <- st_read(
-  "data/processed/dc_full_df.geojson"
+  "./data/processed/dc_full_df.geojson"
 )
 
 all_pharmacies <- st_read(
-  "data/processed/all_pharmacies.geojson"
+  "./data/processed/all_pharmacies.geojson"
 )
 
 pop_centers_sf <- st_read(
-  "data/processed/pop_centers.geojson"
+  "./data/processed/pop_centers.geojson"
 )
 
 wards <- st_read(
-  "data/raw/DC_wards_2022.geojson"
+  "./data/raw/DC_wards_2022.geojson"
 )
 
 ```
@@ -879,22 +885,6 @@ ggsave(
   dpi = 400,
   bg = "white"
 )
-
-```
-
-
-
-```{r}
-
-
-
-```
-
-
-
-```{r}
-
-
 
 ```
 

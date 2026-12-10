@@ -1,24 +1,21 @@
 ---
 title: "Data Ingestion and Cleaning"
-format:
-    html:
-        embed-resources: true
 ---
 
 ```{r}
 
 
-install.packages(c(
-  "tidyverse",
-  "sf",
-  "tidycensus",
-  "tigris",
-  "mapview",
-  "osmdata",
-  "dodgr",
-  "spdep",
-  "spatialreg"
-))
+# install.packages(c(
+#   "tidyverse",
+#   "sf",
+#   "tidycensus",
+#   "tigris",
+#   "mapview",
+#   "osmdata",
+#   "dodgr",
+#   "spdep",
+#   "spatialreg"
+# ))
 
 
 ```
@@ -314,6 +311,8 @@ mapview(dc_buffer, col.regions = "lightblue", alpha.regions = 0.2) +
 ```
 
 ```{r}
+#| eval: false
+
 
 # gather pharmacy locations
 
@@ -330,6 +329,7 @@ test_osm <- opq(
 
 
 ```{r}
+#| eval: false
 
 nrow(osm_pharmacies$osm_points)
 nrow(osm_pharmacies$osm_polygons)
@@ -662,7 +662,7 @@ write_csv(dc_health, "data/processed/dc_health.csv")
 
 ```{r}
 
-dc_full_df <- dc_tracts %>%
+dc_base_df <- dc_tracts %>%
   left_join(
     dc_acs %>% select(-ALAND),
     by = "GEOID"
@@ -672,19 +672,19 @@ dc_full_df <- dc_tracts %>%
     by = "GEOID"
   )
 
-dim(dc_full_df)
+dim(dc_base_df)
 
-sum(duplicated(dc_full_df$GEOID))
+sum(duplicated(dc_base_df$GEOID))
 
-colSums(is.na(st_drop_geometry(dc_full_df)))
+colSums(is.na(st_drop_geometry(dc_base_df)))
 
-names(dc_full_df)
+names(dc_base_df)
 
 ```
 
 ```{r}
 
-dc_full_df <- dc_full_df %>%
+dc_base_df <- dc_base_df %>%
   mutate(
     pct_poverty_adj = if_else(
       GEOID %in% c("11001000201", "11001009511"),
@@ -700,16 +700,15 @@ dc_full_df <- dc_full_df %>%
 ```{r}
 
 
-# dc_full_df <- dc_full_df %>%
+# dc_base_df <- dc_base_df %>%
 #   select(-NAME.x) %>%
 #   rename(NAME = NAME.y)
 
 
 st_write(
-  dc_full_df,
-  "data/processed/dc_full_df.geojson",
+  dc_base_df,
+  "data/processed/dc_base_df.geojson",
   delete_dsn = TRUE
 )
-
 
 ```

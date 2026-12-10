@@ -1,8 +1,5 @@
 ---
 title: "Pharmacies Within a 2 Mile Buffer From DC"
-format:
-    html:
-        embed-resources: true
 ---
 
 # PHARMACIES OUTSIDE OF DC BOUNDARIES (<2 MILES)
@@ -14,7 +11,7 @@ library(tidyverse)
 library(sf)
 library(mapview)
 
-dc_full_df <- st_read("data/processed/dc_full_df.geojson")
+dc_full_df <- st_read("data/processed/dc_base_df.geojson")
 pharmacies_clean <- st_read("data/processed/pharmacies_clean.geojson")
 pop_centers_sf <- st_read("data/processed/pop_centers.geojson")
 wards <- st_read("data/raw/DC_wards_2022.geojson")
@@ -34,6 +31,11 @@ dc_buffer <- dc_boundary %>%
   st_buffer(dist = 3218.688) %>%
   st_transform(4326)
 
+
+```
+
+```{r}
+#| eval: false
 mapview(dc_buffer, col.regions = "lightblue", alpha.regions = 0.2) +
   mapview(wards, alpha.regions = 0) +
   mapview(pharmacies_clean, col.regions = "red", cex = 3)
@@ -197,6 +199,7 @@ all_duplicate_candidates
 Confirmed that the four reported duplicates are all distinct by Google Maps search.
 
 ```{r}
+#| eval: false
 
 mapview(dc_buffer, alpha.regions = 0.05) +
   mapview(dc_boundary, alpha.regions = 0.1) +
@@ -411,6 +414,7 @@ disconnected_centroids %>%
 
 
 ```{r}
+#| eval: false
 
 mapview(dc_boundary, alpha.regions = 0.05) +
   mapview(disconnected_centroids, zcol = "GEOID", cex = 5)
@@ -463,6 +467,13 @@ snap_lines <- st_nearest_points(
   st_as_sf() %>%
   st_transform(4326)
 
+
+```
+
+
+```{r}
+#| eval: false
+
 mapview(disconnected_centroids,
         col.regions = "red", cex = 5) +
   mapview(main_vertices_sf[main_matches, ],
@@ -488,6 +499,11 @@ local_buffer <- largest_snap %>%
 local_roads <- osm_roads %>%
   st_filter(local_buffer)
 
+```
+
+```{r}
+#| eval: false
+
 mapview(local_roads, zcol = "access") +
   mapview(largest_snap, col.regions = "red", cex = 5)
 
@@ -505,6 +521,12 @@ disconnected_buffers <- disconnected_centroids %>%
 # Extract nearby roads before pedestrian filtering
 disconnected_roads <- osm_roads %>%
   st_filter(disconnected_buffers)
+
+
+```
+
+```{r}
+#| eval: false
 
 mapview(disconnected_roads, zcol = "access") +
   mapview(disconnected_centroids, col.regions = "red", cex = 5) +
@@ -649,7 +671,15 @@ pharmacy_accessibility %>%
 ```
 
 ```{r}
+
+names(dc_full_df)
 dc_full_df <- dc_full_df %>%
+  select(-any_of(c(
+    "nearest_pharmacy",
+    "pharmacy_source",
+    "walking_distance_m",
+    "walking_distance_miles"
+  ))) %>%
   left_join(pharmacy_accessibility, by = "GEOID")
 
 dim(dc_full_df)
@@ -661,6 +691,7 @@ sum(is.na(dc_full_df$walking_distance_miles))
 
 # Maps!
 ```{r}
+#| eval: false
 
 # map for exploring
 mapview(

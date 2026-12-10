@@ -1,8 +1,5 @@
 ---
 title: "Spatial Regression"
-format:
-    html:
-        embed-resources: true
 ---
 
 
@@ -58,24 +55,7 @@ summary(ols_income_density)
 ```
 
 
-```{r}
 
-ols_full <- lm(
-  walking_distance_miles ~
-    income_10k +
-    density_1k +
-    pct_black +
-    pct_no_vehicle,
-  data = dc_regression,
-  na.action = na.fail
-)
-
-summary(ols_full)
-
-car::vif(ols_full)
-
-
-```
 
 # OLS Residuals
 
@@ -105,6 +85,25 @@ reg_weights <- nb2listw(
   style = "W",
   zero.policy = TRUE
 )
+```
+
+```{r}
+
+ols_full <- lm(
+  walking_distance_miles ~
+    income_10k +
+    density_1k +
+    pct_black +
+    pct_no_vehicle,
+  data = dc_regression,
+  na.action = na.fail
+)
+
+summary(ols_full)
+
+car::vif(ols_full)
+
+
 ```
 
 

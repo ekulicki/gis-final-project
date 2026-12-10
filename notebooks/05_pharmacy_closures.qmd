@@ -1,10 +1,14 @@
 ---
 title: "Pharmacy Closures"
-format:
-    html:
-        embed-resources: true
 ---
 
+```{r}
+#| include: false
+
+knitr::opts_knit$set(root.dir = here::here())
+
+
+```
 
 Null hypothesis: The spatial distribution of pharmacy closures is consistent with random locations weighted by population density.
 
@@ -47,19 +51,14 @@ library(spatstat)
 library(ggspatial)
 
 set.seed(6805)
-closed_pharmacies_sf <- closed_pharmacies %>%
-  st_as_sf(
-    coords = c("longitude", "latitude"),
-    crs = 4326,
-    remove = FALSE
-  )
 
-st_write(
-  closed_pharmacies_sf,
-  "data/processed/closed_pharmacies.geojson",
-  delete_dsn = TRUE
-)
+
 ```
+
+
+
+
+
 
 
 ```{r}
@@ -112,10 +111,33 @@ closed_pharmacies
 ```
 
 
+```{r}
 
+closed_pharmacies_sf <- closed_pharmacies %>%
+  st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326,
+    remove = FALSE
+  )
 
+st_write(
+  closed_pharmacies_sf,
+  "data/processed/closed_pharmacies.geojson",
+  delete_dsn = TRUE
+)
+
+```
 
 ```{r}
+closed_pharmacies_sf <- st_read(
+  "data/processed/closed_pharmacies.geojson"
+)
+
+
+```
+
+```{r}
+#| eval: false
 
 mapview(
   dc_full_df,
@@ -139,6 +161,7 @@ mapview(
 ```
 
 ```{r}
+#| eval: false
 
 mapview(
   dc_full_df,
@@ -1175,6 +1198,11 @@ uncovered_area <- st_difference(
   income_boundary
 )
 
+```
+
+```{r}
+#| eval: false
+
 mapview(
   st_as_sf(uncovered_area) %>%
     st_transform(4326),
@@ -1182,6 +1210,10 @@ mapview(
   alpha.regions = 0.8
 )
 
+
+```
+
+```{r}
 100 * sum(st_area(uncovered_area)) /
   sum(st_area(st_transform(dc_boundary, 26918)))
 
@@ -1419,402 +1451,6 @@ ggsave(
   dpi = 400,
   bg = "white"
 )
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
-
-
-```
-
-```{r}
-
 
 
 ```
