@@ -1,0 +1,715 @@
+---
+title: "Data Ingestion and Cleaning"
+format:
+    html:
+        embed-resources: true
+---
+
+```{r}
+
+
+install.packages(c(
+  "tidyverse",
+  "sf",
+  "tidycensus",
+  "tigris",
+  "mapview",
+  "osmdata",
+  "dodgr",
+  "spdep",
+  "spatialreg"
+))
+
+
+```
+
+
+```{r}
+
+library(tidyverse)
+library(sf)
+library(tidycensus)
+library(tigris)
+library(mapview)
+library(osmdata)
+
+
+```
+
+# CLEANING PHARMACY DATA
+
+```{r}
+
+# pharmacy locations
+
+pharmacies <- st_read("data/raw/Pharmacy_Locations.geojson")
+
+head(pharmacies)
+dim(pharmacies)
+names(pharmacies)
+
+
+# ward boundaries 
+
+wards <- st_read("data/raw/DC_wards_2022.geojson")
+
+head(wards)
+dim(wards)
+
+# pop-weighted census tract centers
+
+pop_centers <- read_csv(
+  "data/raw/Population_Weighted_Centers_2020.csv",
+  col_types = cols(
+    STATEFP = col_character(),
+    COUNTYFP = col_character(),
+    TRACTCE = col_character()
+  )
+)
+
+head(pop_centers)
+dim(pop_centers)
+
+
+# CDC health data
+
+
+health <- read_csv("data/raw/CDC_PLACES_health_census_tracts.csv")
+
+head(health)
+dim(health)
+names(health)
+```
+
+```{r}
+
+# DC pharmacy map
+mapviewOptions(basemaps = "Esri.WorldGrayCanvas")
+
+mapview(wards, alpha.regions = 0) +
+  mapview(pharmacies, col.regions = "red", cex = 3)
+
+```
+
+```{r}
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(FACTYPE, sort = TRUE)
+
+
+```
+
+```{r}
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  as_tibble() %>%
+  select(NAME, ADDRESS, FACTYPE) %>%
+  arrange(NAME) %>%
+  print(n = Inf)
+
+```
+
+```{r}
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(LICENSE_NUMBER) %>%
+  filter(n > 1)
+
+```
+
+```{r}
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(ADDRESS, sort = TRUE) %>%
+  filter(n > 1)
+
+```
+
+```{r}
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  filter(ADDRESS == "3800 RESERVOIR RD NW") %>%
+  select(NAME, LICENSE_NUMBER, ADDRESS, ADDRESSLINE2)
+
+```
+
+
+
+```{r}
+
+# exclude pharmacies closed to the public
+
+pharmacies <- pharmacies %>%
+  mutate(
+    classification = case_when(
+      str_detect(NAME, "INVESTIGATIONAL|INFUSION|DETENTION") ~ "Exclude",
+      str_detect(NAME, "HOSPITAL|MEDICAL CENTER|PEDIATRIC CENTER|PSYCHIATRIC INSTITUTE") ~ "Review - Hospital",
+      str_detect(NAME, "SPECIALTY|KAISER|AHF|AIDS HEALTHCARE|UNITY HEALTH|WHITMAN-WALKER|GENOA|MARY'S CENTER|LA CLINICA|COMMUNITY OF HOPE|CAPSULE|MEDSTAR|MEDICAL FACULTY|SMOKE TEST") ~ "Review - Other",
+      TRUE ~ "Provisional include"
+    )
+  )
+  
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(classification)
+```
+
+
+```{r}
+
+# check for identical names and coordinates
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(NAME, sort = TRUE) %>%
+  filter(n > 1)
+
+
+pharmacies %>%
+  mutate(
+    longitude = st_coordinates(pharmacies)[, 1],
+    latitude = st_coordinates(pharmacies)[, 2]
+  ) %>%
+  st_drop_geometry() %>%
+  group_by(longitude, latitude) %>%
+  filter(n() > 1) %>%
+  select(NAME, ADDRESS, longitude, latitude) %>%
+  ungroup() %>%
+  as_tibble() %>%
+  print(n = Inf, width = Inf)
+
+```
+
+```{r}
+# visualize classifications
+
+mapview(wards, alpha.regions = 0) +
+  mapview(pharmacies, zcol = "classification", cex = 3)
+```
+
+```{r}
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  as_tibble() %>%
+  filter(str_detect(classification, "Review")) %>%
+  select(NAME, ADDRESS, classification) %>%
+  arrange(classification, NAME) %>%
+  print(n = Inf, width = Inf)
+
+```
+
+```{r}
+
+pharmacy_review <- pharmacies %>%
+  st_drop_geometry() %>%
+  filter(str_detect(classification, "Review")) %>%
+  select(LICENSE_NUMBER, NAME, ADDRESS, classification) %>%
+  arrange(classification, NAME) %>%
+  mutate(
+    public_access = NA_character_,
+    decision = NA_character_,
+    notes = NA_character_,
+    source = NA_character_
+  )
+
+write_csv(
+  pharmacy_review,
+  "data/pharmacy_review.csv"
+)
+
+```
+
+```{r}
+
+# pharmacies after excluding non-publicly-accessible ones
+
+pharmacy_review <- read_csv("data/pharmacy_review.csv")
+
+pharmacy_review %>%
+  count(decision)
+
+
+pharmacies <- pharmacies %>%
+  select(-any_of(c("decision", "decision.x", "decision.y", "final_decision"))) %>%
+  left_join(
+    pharmacy_review %>%
+      select(LICENSE_NUMBER, decision),
+    by = "LICENSE_NUMBER"
+  ) %>%
+  mutate(
+    final_decision = case_when(
+      classification == "Provisional include" ~ "I",
+      classification == "Exclude" ~ "E",
+      TRUE ~ decision
+    )
+  )
+
+
+pharmacies %>%
+  st_drop_geometry() %>%
+  count(final_decision)
+
+
+pharmacies_clean <- pharmacies %>%
+  filter(final_decision == "I")
+
+nrow(pharmacies_clean)
+
+```
+
+```{r}
+
+# remove duplicates by coordinates
+
+pharmacies_clean <- pharmacies_clean %>%
+  mutate(
+    longitude = st_coordinates(pharmacies_clean)[, 1],
+    latitude = st_coordinates(pharmacies_clean)[, 2]
+  ) %>%
+  distinct(longitude, latitude, .keep_all = TRUE)
+
+nrow(pharmacies_clean)
+
+
+mapview(wards, alpha.regions = 0) +
+  mapview(pharmacies_clean, col.regions = "red", cex = 3)
+
+
+st_write(
+  pharmacies_clean,
+  "data/processed/pharmacies_clean.geojson",
+  delete_dsn = TRUE
+)
+
+```
+
+
+## Pharmacies just outside of DC
+
+```{r}
+
+# create DC buffer 2 miles around boundary
+
+dc_boundary <- wards %>%
+  st_union() %>%
+  st_as_sf()
+
+dc_buffer <- dc_boundary %>%
+  st_transform(26918) %>%
+  st_buffer(dist = 3218.688) %>%
+  st_transform(4326)
+
+# 3218.688 meters = 2 miles
+
+mapview(dc_buffer, col.regions = "lightblue", alpha.regions = 0.2) +
+  mapview(wards, alpha.regions = 0) +
+  mapview(pharmacies_clean, col.regions = "red", cex = 3)
+
+
+```
+
+```{r}
+
+# gather pharmacy locations
+
+set_overpass_url("https://overpass-api.de/api/interpreter")
+
+test_osm <- opq(
+  bbox = c(-77.08, 38.90, -77.05, 38.92),
+  timeout = 30
+) %>%
+  add_osm_feature(key = "amenity", value = "pharmacy") %>%
+  osmdata_sf()
+
+```
+
+
+```{r}
+
+nrow(osm_pharmacies$osm_points)
+nrow(osm_pharmacies$osm_polygons)
+nrow(osm_pharmacies$osm_multipolygons)
+
+```
+
+
+# CLEANING CENSUS TRACT DATA
+
+```{r}
+library(tigris)
+
+options(tigris_use_cache = TRUE)
+
+dc_tracts <- tracts(
+  state = "DC",
+  year = 2020,
+  cb = TRUE
+) %>%
+  st_transform(4326)
+
+nrow(dc_tracts)
+
+names(dc_tracts)
+
+head(dc_tracts$GEOID)
+
+st_crs(dc_tracts)
+
+
+```
+
+```{r}
+mapview(dc_tracts, alpha.regions = 0) +
+  mapview(pharmacies_clean, col.regions = "red", cex = 3)
+
+
+```
+
+```{r}
+
+st_write(
+  dc_tracts,
+  "data/processed/dc_tracts.geojson",
+  delete_dsn = TRUE
+)
+
+```
+
+# POPULATION-WEIGHTED CENTROIDS
+
+```{r}
+
+pop_centers <- pop_centers %>%
+  mutate(
+    GEOID = paste0(STATEFP, COUNTYFP, TRACTCE)
+  )
+
+head(pop_centers)
+
+```
+
+```{r}
+
+sum(pop_centers$GEOID %in% dc_tracts$GEOID)
+
+sum(duplicated(pop_centers$GEOID))
+
+sum(pop_centers$POPULATION == 0)
+
+sum(is.na(pop_centers$LATITUDE) | is.na(pop_centers$LONGITUDE))
+
+```
+
+```{r}
+
+# turn into spatial points
+
+pop_centers_sf <- pop_centers %>%
+  st_as_sf(
+    coords = c("LONGITUDE", "LATITUDE"),
+    crs = 4326,
+    remove = FALSE
+  )
+
+# visualize centers
+mapview(dc_tracts, alpha.regions = 0) +
+  mapview(pop_centers_sf, col.regions = "blue", cex = 3)
+
+```
+
+```{r}
+# compare centers and pharmacies
+mapview(dc_tracts, alpha.regions = 0) +
+  mapview(pop_centers_sf, col.regions = "blue", cex = 3) +
+  mapview(pharmacies_clean, col.regions = "red", cex = 3)
+
+```
+
+
+```{r}
+# quick check
+centroid_check <- st_join(
+  pop_centers_sf %>% select(GEOID),
+  dc_tracts %>% select(GEOID),
+  join = st_within,
+  left = TRUE
+)
+
+centroid_check %>%
+  st_drop_geometry() %>%
+  summarise(
+    matching = sum(GEOID.x == GEOID.y, na.rm = TRUE),
+    mismatching = sum(GEOID.x != GEOID.y, na.rm = TRUE),
+    outside = sum(is.na(GEOID.y))
+  )
+
+centroid_check %>%
+  filter(GEOID.x != GEOID.y) %>%
+  st_drop_geometry()
+
+mismatched_centroids <- centroid_check %>%
+  filter(GEOID.x != GEOID.y)
+
+mapview(dc_tracts, alpha.regions = 0) +
+  mapview(mismatched_centroids, col.regions = "red", cex = 5)
+
+```
+
+```{r}
+
+# save population centers
+
+st_write(
+  pop_centers_sf,
+  "data/processed/pop_centers.geojson",
+  delete_dsn = TRUE
+)
+```
+
+
+# DEMOGRAPHIC/SOCIOECONOMIC DATA
+
+```{r}
+
+# API key needed here
+
+library(tidycensus)
+acs_vars <- c(
+  median_income = "B19013_001",
+  total_population = "B01003_001",
+  total_households = "B08201_001",
+  no_vehicle = "B08201_002",
+  black_population = "B02001_003",
+  white_population = "B02001_002",
+  hispanic_population = "B03003_003",
+  below_poverty = "B17001_002",
+  poverty_population = "B17001_001"
+)
+
+dc_acs <- get_acs(
+  geography = "tract",
+  variables = acs_vars,
+  state = "DC",
+  year = 2024,
+  survey = "acs5",
+  output = "wide",
+  geometry = FALSE
+)
+
+dim(dc_acs)
+
+names(dc_acs)
+
+head(dc_acs)
+
+sum(dc_acs$GEOID %in% dc_tracts$GEOID)
+
+colSums(is.na(dc_acs))
+
+```
+
+```{r}
+
+# census tracts with missing income data
+
+dc_acs %>%
+  filter(is.na(median_incomeE)) %>%
+  select(GEOID, total_populationE, total_householdsE,
+         median_incomeE, median_incomeM) %>%
+  print(n = Inf)
+
+missing_income_tracts <- dc_tracts %>%
+  filter(GEOID %in% dc_acs$GEOID[is.na(dc_acs$median_incomeE)])
+
+mapview(dc_tracts, alpha.regions = 0) +
+  mapview(missing_income_tracts, col.regions = "red")
+
+```
+
+```{r}
+# calculate new percentage variables
+
+dc_acs <- dc_acs %>%
+  mutate(
+    pct_no_vehicle = 100 * no_vehicleE / total_householdsE,
+    pct_black = 100 * black_populationE / total_populationE,
+    pct_white = 100 * white_populationE / total_populationE,
+    pct_hispanic = 100 * hispanic_populationE / total_populationE,
+    pct_poverty = 100 * below_povertyE / poverty_populationE
+  )
+
+dc_acs %>%
+  select(starts_with("pct_")) %>%
+  summary()
+
+sum(dc_acs$total_householdsE == 0)
+sum(dc_acs$total_populationE == 0)
+sum(dc_acs$poverty_populationE == 0)
+
+```
+
+```{r}
+
+# the 9 tracts with no median income data
+
+dc_acs %>%
+  filter(is.na(median_incomeE)) %>%
+  select(
+    GEOID,
+    total_populationE,
+    total_householdsE,
+    pct_poverty,
+    pct_no_vehicle
+  ) %>%
+  print(n = Inf, width = Inf)
+
+```
+
+```{r}
+
+dc_acs %>%
+  filter(total_householdsE == 0) %>%
+  select(GEOID, total_populationE, total_householdsE,
+         median_incomeE, pct_poverty)
+
+```
+
+```{r}
+
+dc_acs <- dc_acs %>%
+  mutate(
+    pct_no_vehicle = if_else(
+      total_householdsE > 0,
+      pct_no_vehicle,
+      NA_real_
+    )
+  )
+
+```
+
+
+```{r}
+
+dc_acs <- dc_acs %>%
+  left_join(
+    dc_tracts %>%
+      st_drop_geometry() %>%
+      select(GEOID, ALAND),
+    by = "GEOID"
+  ) %>%
+  mutate(
+    land_area_km2 = ALAND / 1000000,
+    population_density = total_populationE / land_area_km2
+  )
+
+summary(dc_acs$population_density)
+
+```
+
+```{r}
+
+write_csv(dc_acs, "data/processed/dc_acs.csv")
+
+```
+
+# HEALTH DATA
+
+```{r}
+
+dc_health <- health %>%
+  filter(StateAbbr == "DC") %>%
+  select(
+    GEOID = TractFIPS,
+    diabetes = DIABETES_CrudePrev,
+    hypertension = BPHIGH_CrudePrev,
+    bp_medication = BPMED_CrudePrev,
+    coronary_heart_disease = CHD_CrudePrev,
+    uninsured = ACCESS2_CrudePrev,
+    mobility_disability = MOBILITY_CrudePrev,
+    lack_transportation = LACKTRPT_CrudePrev
+  )
+
+```
+
+```{r}
+
+dim(dc_health)
+
+head(dc_health)
+
+sum(duplicated(dc_health$GEOID))
+
+sum(dc_health$GEOID %in% dc_tracts$GEOID)
+
+colSums(is.na(dc_health))
+
+setdiff(dc_tracts$GEOID, dc_health$GEOID)
+
+```
+
+```{r}
+
+write_csv(dc_health, "data/processed/dc_health.csv")
+
+```
+
+# FULL DATASET
+
+```{r}
+
+dc_full_df <- dc_tracts %>%
+  left_join(
+    dc_acs %>% select(-ALAND),
+    by = "GEOID"
+  ) %>%
+  left_join(
+    dc_health,
+    by = "GEOID"
+  )
+
+dim(dc_full_df)
+
+sum(duplicated(dc_full_df$GEOID))
+
+colSums(is.na(st_drop_geometry(dc_full_df)))
+
+names(dc_full_df)
+
+```
+
+```{r}
+
+dc_full_df <- dc_full_df %>%
+  mutate(
+    pct_poverty_adj = if_else(
+      GEOID %in% c("11001000201", "11001009511"),
+      NA_real_,
+      pct_poverty
+    )
+  )
+
+
+
+```
+
+```{r}
+
+
+# dc_full_df <- dc_full_df %>%
+#   select(-NAME.x) %>%
+#   rename(NAME = NAME.y)
+
+
+st_write(
+  dc_full_df,
+  "data/processed/dc_full_df.geojson",
+  delete_dsn = TRUE
+)
+
+
+```

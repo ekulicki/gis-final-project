@@ -1,0 +1,667 @@
+---
+title: "Spatial Regression"
+format:
+    html:
+        embed-resources: true
+---
+
+
+```{r}
+library(tidyverse)
+library(sf)
+library(spdep)
+library(spatialreg)
+library(car)
+library(broom)
+
+dc_full_df <- st_read("data/processed/dc_full_df.geojson")
+
+dc_analysis <- dc_full_df %>%
+  filter(!is.na(walking_distance_miles)) %>%
+  st_transform(26918)
+
+
+```
+
+
+```{r}
+ols_income <- lm(
+  walking_distance_miles ~ median_incomeE,
+  data = dc_analysis
+)
+
+summary(ols_income)
+
+
+```
+
+No association between income and walking distance.
+
+```{r}
+
+# control for population density
+
+dc_analysis <- dc_analysis %>%
+  mutate(
+    income_10k = median_incomeE / 10000,
+    density_1k = population_density / 1000
+  )
+
+ols_income_density <- lm(
+  walking_distance_miles ~ income_10k + density_1k,
+  data = dc_analysis
+)
+
+summary(ols_income_density)
+
+
+```
+
+
+```{r}
+
+ols_full <- lm(
+  walking_distance_miles ~
+    income_10k +
+    density_1k +
+    pct_black +
+    pct_no_vehicle,
+  data = dc_regression,
+  na.action = na.fail
+)
+
+summary(ols_full)
+
+car::vif(ols_full)
+
+
+```
+
+# OLS Residuals
+
+```{r}
+dc_regression <- dc_analysis %>%
+  drop_na(
+    walking_distance_miles,
+    income_10k,
+    density_1k,
+    pct_black,
+    pct_no_vehicle
+  )
+
+nrow(dc_regression)
+
+
+reg_neighbors <- poly2nb(
+  dc_regression,
+  queen = TRUE,
+  row.names = dc_regression$GEOID
+)
+
+summary(reg_neighbors)
+
+reg_weights <- nb2listw(
+  reg_neighbors,
+  style = "W",
+  zero.policy = TRUE
+)
+```
+
+
+```{r}
+# Moran's for residuals
+
+stopifnot(nrow(dc_regression) == length(residuals(ols_full)))
+
+moran_residuals <- lm.morantest(
+  ols_full,
+  reg_weights,
+  zero.policy = TRUE
+)
+
+moran_residuals
+```
+
+
+```{r}
+
+# Map OLS residuals
+
+dc_regression <- dc_regression %>%
+  mutate(ols_residual = residuals(ols_full))
+
+ols_residual_plot <- ggplot(dc_regression) +
+  geom_sf(
+    aes(fill = ols_residual),
+    color = "white",
+    linewidth = 0.2
+  ) +
+  scale_fill_gradient2(
+    low = "#9BB7CC",
+    mid = "#F5F3EF",
+    high = "#792F49",
+    midpoint = 0,
+    name = "Residual (miles)"
+  ) +
+  labs(
+    title = "Spatial Distribution of OLS Residuals",
+    subtitle = "Observed minus predicted walking distance",
+    caption = "Positive residuals indicate poorer accessibility than predicted."
+  ) +
+  theme_void(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(face = "bold", size = 18),
+    legend.position = "bottom"
+  )
+
+ols_residual_plot
+
+```
+
+
+```{r}
+dc_regression %>%
+  st_drop_geometry() %>%
+  arrange(desc(ols_residual)) %>%
+  dplyr::select(
+    GEOID,
+    total_populationE,
+    land_area_km2,
+    population_density,
+    median_incomeE,
+    walking_distance_miles,
+    ols_residual
+  ) %>%
+  head(10)
+
+
+```
+
+
+```{r}
+
+moran.test(
+  dc_regression$walking_distance_miles,
+  reg_weights,
+  zero.policy = TRUE
+)
+
+```
+
+
+# Spatial Regression
+
+```{r}
+
+sar_model <- lagsarlm(
+  formula(ols_full),
+  data = dc_regression,
+  listw = reg_weights,
+  zero.policy = TRUE
+)
+
+summary(sar_model)
+
+```
+
+
+```{r}
+sem_model <- errorsarlm(
+  formula(ols_full),
+  data = dc_regression,
+  listw = reg_weights,
+  zero.policy = TRUE
+)
+
+summary(sem_model)
+
+
+```
+
+
+```{r}
+
+AIC(ols_full, sar_model, sem_model)
+
+```
+
+# Moran's I of spatial regression residuals
+
+```{r}
+
+moran_sar <- moran.test(
+  residuals(sar_model),
+  reg_weights,
+  zero.policy = TRUE
+)
+
+moran_sem <- moran.test(
+  residuals(sem_model),
+  reg_weights,
+  zero.policy = TRUE
+)
+
+moran_sar
+moran_sem
+
+```
+
+
+```{r}
+
+residual_comparison <- tibble(
+  model = c("OLS", "SAR", "SEM"),
+  moran_I = c(
+    unname(moran_residuals$estimate[1]),
+    unname(moran_sar$estimate[1]),
+    unname(moran_sem$estimate[1])
+  ),
+  AIC = c(
+    AIC(ols_full),
+    AIC(sar_model),
+    AIC(sem_model)
+  )
+)
+
+residual_comparison
+
+```
+
+
+```{r}
+sar_impacts <- impacts(
+  sar_model,
+  listw = reg_weights
+)
+
+sar_impacts
+
+```
+
+
+Does geographic location of a neighborhood matter when explaining its access to pharmacies?
+
+OLS regression tried explaining walking distance using four variables:
+- Median household income
+- Population density
+- Percentage of Black residents
+- Percentage of households without a vehicle
+
+Conclusions for research question #1:
+
+- Median household income has little explanatory power for geographic pharmacy accessibility.
+- Higher population density is consistently associated with shorter walking distances.
+- Neighborhoods with larger Black populations tend to have longer walking distances, even after accounting for income, population density, vehicle ownership, and spatial dependence.
+- Neighborhoods with lower vehicle ownership tend to have shorter walking distances, although this relationship weakens after accounting for spatial dependence.
+- Spatial regression improves model fit and substantially reduces residual spatial autocorrelation.
+
+# RESEARCH QUESTION 2
+
+Is geographic pharmacy accessibility associated with blood pressure medication use, after accounting for socioeconomic and demographic characteristics?
+
+Among adults diagnosed with hypertension (HT), which neighborhood characteristics are associated with higher or lower rates of blood pressure medication use?
+
+
+```{r}
+
+ols_bp_distance <- lm(
+  bp_medication ~ walking_distance_miles,
+  data = dc_analysis
+)
+
+summary(ols_bp_distance)
+
+```
+
+
+```{r}
+ols_bp_hypertension <- lm(
+  bp_medication ~ hypertension,
+  data = dc_analysis
+)
+
+summary(ols_bp_hypertension)
+
+
+```
+
+
+```{r}
+
+ols_bp_baseline <- lm(
+  bp_medication ~ walking_distance_miles + hypertension,
+  data = dc_analysis
+)
+
+summary(ols_bp_baseline)
+
+```
+
+Geographic proximity to pharmacies appears to have limited explanatory power for blood pressure medication use after accounting for hypertension prevalence.
+
+```{r}
+ols_bp_poverty <- lm(
+  bp_medication ~ hypertension +
+    walking_distance_miles + pct_poverty_adj,
+  data = dc_analysis
+)
+
+summary(ols_bp_poverty)
+
+
+```
+
+HT + distance + poverty predicting BP med use: R-squared went way up (0.81)
+
+```{r}
+
+ols_bp_insurance <- lm(
+  bp_medication ~ hypertension +
+    walking_distance_miles + uninsured,
+  data = dc_analysis
+)
+
+summary(ols_bp_insurance)
+
+```
+
+R-squared: 0.78
+
+```{r}
+
+ols_bp_transportation <- lm(
+  bp_medication ~ hypertension +
+    walking_distance_miles + lack_transportation,
+  data = dc_analysis
+)
+
+summary(ols_bp_transportation)
+
+```
+
+R-squared: 0.9
+
+Lack of transportation significantly improves model but only when alongside distance and HT.
+After accounting for all these barriers, walking power has very little predictive power. Transportation access and financial factors play a bigger role in someone's ability to access a pharmacy.
+
+```{r}
+
+ols_bp_full <- lm(
+  bp_medication ~ hypertension +
+    walking_distance_miles +
+    pct_poverty_adj +
+    uninsured +
+    lack_transportation,
+  data = dc_analysis
+)
+
+summary(ols_bp_full)
+
+car::vif(ols_bp_full)
+
+```
+
+Lack of transportation has high collinearity with other predictors 
+
+```{r}
+# Transporation model
+
+bp_comparison_data <- dc_analysis %>%
+  drop_na(
+    bp_medication,
+    hypertension,
+    walking_distance_miles,
+    pct_poverty_adj,
+    uninsured,
+    lack_transportation
+  )
+
+bp_models <- list(
+  Baseline = ols_bp_baseline,
+  Poverty = ols_bp_poverty,
+  Insurance = ols_bp_insurance,
+  Transportation = ols_bp_transportation,
+  Full = ols_bp_full
+)
+
+bp_models <- map(
+  bp_models,
+  ~ lm(formula(.x), data = bp_comparison_data)
+)
+
+bp_model_comparison <- imap_dfr(
+  bp_models,
+  ~ tibble(
+    model = .y,
+    n = nobs(.x),
+    r_squared = summary(.x)$r.squared,
+    adjusted_r_squared = summary(.x)$adj.r.squared,
+    AIC = AIC(.x)
+  )
+)
+
+bp_model_comparison
+
+car::vif(bp_models$Transportation)
+
+
+```
+
+
+## Spatial Autocorrelation
+
+```{r}
+
+# selected OLS model
+ bp_regression <- bp_comparison_data
+
+ols_bp_final <- lm(
+  bp_medication ~ hypertension +
+    walking_distance_miles +
+    lack_transportation,
+  data = bp_regression,
+  na.action = na.fail
+)
+
+summary(ols_bp_final)
+
+```
+
+
+```{r}
+
+# spatial weights
+
+bp_neighbors <- poly2nb(
+  bp_regression,
+  queen = TRUE,
+  row.names = bp_regression$GEOID
+)
+
+summary(bp_neighbors)
+
+bp_weights <- nb2listw(
+  bp_neighbors,
+  style = "W",
+  zero.policy = TRUE
+)
+
+```
+
+
+```{r}
+
+# Moran's I
+
+moran_bp_original <- moran.test(
+  bp_regression$bp_medication,
+  bp_weights,
+  zero.policy = TRUE
+)
+
+moran_bp_residuals <- lm.morantest(
+  ols_bp_final,
+  bp_weights,
+  zero.policy = TRUE
+)
+
+moran_bp_original
+moran_bp_residuals
+
+```
+
+Our predictors explained much of the variation in medication use, but the errors are still geographically clustered. 
+
+# Spatial Regression
+
+```{r}
+
+sar_bp <- lagsarlm(
+  formula(ols_bp_final),
+  data = bp_regression,
+  listw = bp_weights,
+  zero.policy = TRUE
+)
+
+summary(sar_bp)
+
+sem_bp <- errorsarlm(
+  formula(ols_bp_final),
+  data = bp_regression,
+  listw = bp_weights,
+  zero.policy = TRUE
+)
+
+summary(sem_bp)
+
+AIC(ols_bp_final, sar_bp, sem_bp)
+
+```
+
+
+```{r}
+
+
+moran_bp_sar <- moran.test(
+  residuals(sar_bp),
+  bp_weights,
+  zero.policy = TRUE
+)
+
+moran_bp_sem <- moran.test(
+  residuals(sem_bp),
+  bp_weights,
+  zero.policy = TRUE
+)
+
+bp_residual_comparison <- tibble(
+  model = c("OLS", "SAR", "SEM"),
+  moran_I = c(
+    unname(moran_bp_residuals$estimate[1]),
+    unname(moran_bp_sar$estimate[1]),
+    unname(moran_bp_sem$estimate[1])
+  ),
+  AIC = c(
+    AIC(ols_bp_final),
+    AIC(sar_bp),
+    AIC(sem_bp)
+  )
+)
+
+bp_residual_comparison
+```
+
+
+```{r}
+# visualize
+
+
+bp_coefficients <- as.data.frame(summary(sem_bp)$Coef) %>%
+  rownames_to_column("variable") %>%
+  rename(
+    estimate = Estimate,
+    std_error = `Std. Error`
+  ) %>%
+  filter(variable != "(Intercept)") %>%
+  mutate(
+    multiplier = if_else(
+      variable == "walking_distance_miles", 1, 10
+    ),
+    estimate = estimate * multiplier,
+    std_error = std_error * multiplier,
+    lower = estimate - 1.96 * std_error,
+    upper = estimate + 1.96 * std_error
+  )
+
+bp_coefficients
+
+
+bp_coefficient_plot <- bp_coefficients %>%
+  mutate(
+    variable = dplyr::recode(
+      variable,
+      "hypertension" = "Hypertension (+10 pp)",
+      "walking_distance_miles" = "Walking Distance (+1 mile)",
+      "lack_transportation" = "Lack of Transportation (+10 pp)"
+    ),
+    variable = reorder(variable, estimate)
+  ) %>%
+  ggplot(aes(x = estimate, y = variable)) +
+  geom_vline(
+    xintercept = 0,
+    linetype = "dashed",
+    color = "grey50"
+  ) +
+  geom_errorbar(
+    aes(xmin = lower, xmax = upper),
+    orientation = "y",
+    width = 0.15,
+    linewidth = 0.9,
+    color = "#792F49"
+  ) +
+  geom_point(
+    size = 4,
+    color = "#792F49"
+  ) +
+  scale_x_continuous(
+    limits = c(-15, 15),
+    breaks = seq(-15, 15, 5)
+    ) +
+  labs(
+    title = "Predictors of Blood Pressure Medication Use",
+    subtitle = "Simultaneous Autoregressive Error Model with 95% Confidence Intervals",
+    x = "Estimated Change in Medication Use (Percentage Points)",
+    y = NULL) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    axis.text = element_text(size = 11),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.title.position = "panel",
+    plot.title = element_text(face = "bold", size = 18, hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5),
+    axis.title.x = element_text(size = 11, hjust = 0.5)
+  )
+
+bp_coefficient_plot
+
+
+ggsave(
+  "figures/bp_coefficient_plot.png",
+  plot = bp_coefficient_plot,
+  width = 10,
+  height = 5,
+  units = "in",
+  dpi = 400,
+  bg = "white"
+)
+
+
+```
+
+
+```{r}
+
+
+
+```

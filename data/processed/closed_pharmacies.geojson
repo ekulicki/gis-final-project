@@ -1,0 +1,17 @@
+{
+"type": "FeatureCollection",
+"name": "closed_pharmacies",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "1117 10th St NW, Washington, DC", "latitude": 38.904451100722, "longitude": -77.025910034204998 }, "geometry": { "type": "Point", "coordinates": [ -77.025910034204998, 38.904451100722 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "1100 4th St SW, Washington, DC", "latitude": 38.878341950249002, "longitude": -77.017499038720004 }, "geometry": { "type": "Point", "coordinates": [ -77.017499038720004, 38.878341950249002 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "400 Massachusetts Ave NW, Washington, DC", "latitude": 38.900131904962997, "longitude": -77.016300165486996 }, "geometry": { "type": "Point", "coordinates": [ -77.016300165486996, 38.900131904962997 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Target", "address": "1515 New York Ave NE, Washington, DC", "latitude": 38.915906412989997, "longitude": -76.984045188126004 }, "geometry": { "type": "Point", "coordinates": [ -76.984045188126004, 38.915906412989997 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Target", "address": "4500 Wisconsin Ave NW, Washington, DC", "latitude": 38.947936136896999, "longitude": -77.079772185528 }, "geometry": { "type": "Point", "coordinates": [ -77.079772185528, 38.947936136896999 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Target", "address": "7828 Georgia Ave NW, Washington, DC", "latitude": 38.984049734278003, "longitude": -77.026658181461997 }, "geometry": { "type": "Point", "coordinates": [ -77.026658181461997, 38.984049734278003 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "3031 14th St NW, Washington, DC", "latitude": 38.927951281885001, "longitude": -77.032474175974002 }, "geometry": { "type": "Point", "coordinates": [ -77.032474175974002, 38.927951281885001 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "2125 E St NW, Washington, DC", "latitude": 38.896075967870999, "longitude": -77.047039100505998 }, "geometry": { "type": "Point", "coordinates": [ -77.047039100505998, 38.896075967870999 ] } },
+{ "type": "Feature", "properties": { "chain": "CVS", "format": "Standalone", "address": "717 14th St NW, Washington, DC", "latitude": 38.898530885903, "longitude": -77.031879614627002 }, "geometry": { "type": "Point", "coordinates": [ -77.031879614627002, 38.898530885903 ] } },
+{ "type": "Feature", "properties": { "chain": "Walgreens", "format": "Standalone", "address": "1815 Connecticut Ave NW, Washington, DC", "latitude": 38.914898583229999, "longitude": -77.046116429988004 }, "geometry": { "type": "Point", "coordinates": [ -77.046116429988004, 38.914898583229999 ] } }
+]
+}
