@@ -1,5 +1,5 @@
 ---
-title: "Pharmacy Access Inequities"
+title: "Pharmacy Accessibility in Washington, D.C."
 subtitle: "PPOL 6805 / DSAN 6750: GIS for Spatial Data Science"
 authors:
   - name: Ella Kulicki
@@ -7,53 +7,138 @@ authors:
     affiliation: Georgetown University
     corresponding: true
 df-print: kable
-bibliography: GIS_Manuscript.bib
+bibliography: gis-final-project.bib
 csl: chicago-17-no-url.csl
 title-block-banner: "#146dac"
 title-block-banner-color: "white"
 prefer-html: true
+nocite: '@*'
 ---
 
 ## Introduction
 
-### Context
-The issue of pharmacy deserts
-we also want to know if and how much pharmacy access is correlated with health outcomes
-CVS closures
+Pharmacy deserts exist across D.C. and disproportionately affect communities with larger racial and ethnic minority populations, higher rates of ambulatory disability, lower median incomes, and higher poverty rates [@wittenauer_locations_2024]. Barriers to pharmacy access can worsen health outcomes and reduce medication adherence [@pallam_rise_2026]. This work will explore barriers to pharmacy accessibility, why they matter, and who they affect most. 
 
-### EDA
+My research questions are as follows:
 
-### Research Questions:
-1. Are pharmacies equitably distributed across DC?
-2. How is pharmacy access related to health outcomes?
-3. How have chain pharmacy closures impacted pharmacy access in DC?
+1. Where are pharmacy accessibility inequities?
+2. What factors explain them?
+3. Do they matter for health?
+4. Are recent closures exacerbating them?
+5. Could a different pharmacy distribution improve accessibility?
 
 
-## 1. Are pharmacies equitably distributed across DC?
+## Data
+
+The datasets used for this analysis are as follows:
 
 
-### Methodology
-
-### Results
-
-## 2. Are pharmacies equitably distributed across DC?
-
-
-### Methodology
-
-### Results
-
-
-## 3. How have chain pharmacy closures impacted pharmacy access in DC?
-
-
-### Methodology
-
-### Results
+| Dataset | Source | Format | Link |
+|---|---|---|---|
+| DC Pharmacy Locations (GeoJSON) | DC Health / Open Data DC | Point | [Dataset](https://opendata.dc.gov/datasets/DCGIS::pharmacy-locations) |
+| Ward Boundaries (GeoJSON) | Open Data DC | Polygon / Multipolygon | [Dataset](https://catalog.data.gov/dataset/wards-from-2022) |
+| Population-Weighted Census Tract Centers (CSV) | US Census Bureau | Point | [Dataset](https://www.census.gov/geographies/reference-files/time-series/geo/centers-population.2020.html) |
+| PLACES Health Data, 2025 (CSV) | Centers for Disease Control and Prevention | Tabular | [Dataset](https://data.cdc.gov/d/cwsq-ngmh) |
+| Pharmacy Locations and Street Network (OSM PBF) | OpenStreetMap, via BBBike | Point, Multipolygon, Linestring | [Dataset](https://extract.bbbike.org/) |
+| 2020 Census Tract Boundaries | US Census Bureau | Polygon / Multipolygon | [Dataset](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) |
+| 2024 ACS 5-Year Estimates | US Census Bureau | Tabular | [Dataset](https://www.census.gov/programs-surveys/acs) |
 
 
 
+I combined the dataset of all pharmacies registered in D.C. with a list of pharmacies that lie outside of D.C. but within a two-mile buffer. The nearest pharmacy to residents living on the outer edges of D.C. may be outside the district’s boundaries so these locations are included in the distance calculation. Fifteen pharmacies were excluded from the initial list because they are not publicly accessible.
 
 
-## Conclusions
+## Spatial Patterns of Pharmacy Accessibility
+To measure pharmacy accessibility, I calculated the walking distance between each census tract’s population-weighted center to its nearest pharmacy. For three census tracts, no public pedestrian routes could be established and therefore, their distances were labeled as “NA”. The population-weighted centers of these tracts were located on military property and surrounded entirely by private roads.
+
+![](figures/pharmacy_accessibility_map.png)
+
+Public infrastructure varies across D.C. and therefore, accessibility is a combination of distance, available transportation. Many of the outer census tracts of D.C. are suburban landscapes where most households have access to a car. Houses and buildings are spread further apart in these areas than they are in downtown D.C. Therefore, longer walking distances do not necessarily imply worse accessibility but are rather a reflection of the infrastructure. Therefore, I conclude that to measure pharmacy accessibility, it is necessary to observe two variables: walking distance and possession of a car. 
+
+Census tracts that face neither of these barriers (i.e. short walking distances and high percentages of households with a car) are the least at-risk of pharmacy inaccessibility. Census tracts that face only one of these barriers (i.e. either long walking distances or low percentages of households with cars) may be more limited. The most vulnerable populations are those that face both barriers: long walking distances and a low percentage of households that have a car. These three groups are visualized below (Figure 1). For this analysis, census tracts were divided into either below average walking distance or above average walking distance. They were similarly divided by percentage of households with a car: below average and above average. Therefore, measures of proximity and vehicle access are relative to other census tracts. 
+
+To understand which socioeconomic groups are most likely to belong to this vulnerable group, I added a layer that reveals census tracts with a poverty level of 25% or higher. There is substantial overlap in the census tracts that have the highest poverty levels and the census tracts most vulnerable to pharmacy inaccessibility.
+
+![](figures/vulnerability_dist_and_vehicle.png)
+
+I further explored the spatial clustering of pharmacy inaccessibility by calculating a Global Moran’s I based on walking distance. The value was 0.41, indicating moderately strong positive clustering. Census tracts tend to neighbor other census tracts with a similar pharmacy proximity designation (above average or below average).
+
+To understand the distribution of pharmacies across income levels, I conducted 100,000 Monte Carlo simulations placing 110 pharmacies (the observed number of pharmacies in D.C.) based only on population density. I divided the census tracts into low-, medium-, and high-income categories based on median household income. For each Monte Carlo simulation, the number of pharmacies placed in each of the income categories was recorded. These simulated values are compared to the observed value of pharmacies in each category in the following plot.
+
+![](figures/pharmacy_income_monte_carlo.png)
+
+There are far more pharmacies than expected based on population density in middle-income census tracts. There are fewer than expected pharmacies in low- and high-income census tracts. The unusually low number in high-income neighborhoods is likely due to these areas being suburban and therefore, residential and commercial properties are much more spread out. 
+
+In conclusion, pharmacy accessibility in D.C. is spatially clustered and there is substantial overlap between groups with long walking distances to a pharmacy, low access to vehicles, and high levels of poverty. Future pharmacy locations should prioritize these most vulnerable communities. Also, pharmacies tend to be placed most commonly in middle-income neighborhoods, further emphasizing disparities that exist in low-income areas. 
+
+Note that this analysis does not take into consideration public transportation options. Future research might include that component of public infrastructure to supplement this analysis.  
+
+## Health Implications of Pharmacy Inaccessibility
+
+In this section, I explore whether proximity to a pharmacy translates into better health outcomes or medication use. Given the high prevalence of hypertension and its associated risks, I analyzed blood pressure medication use. Which factors determine if a person diagnosed with hypertension takes medication to treat it?
+
+I developed several regression models to evaluate the associations between medication use, geographic pharmacy accessibility, and socioeconomic characteristics. To account for spatial dependence, I fitted a spatial error model incorporating three explanatory variables: hypertension prevalence, walking distance to the nearest pharmacy, and lack of transportation.
+
+![](figures/bp_coefficient_plot.png)
+
+After accounting for hypertension prevalence, lack of transportation demonstrated a stronger association with blood pressure medication use than walking distance to the nearest pharmacy. These findings suggest that geographic proximity alone may not be sufficient to determine pharmacy accessibility and highlight the importance of transportation barriers. 
+
+Pharmacies, healthcare administrators, and policymakers should consider transportation infrastructure, in addition to other barriers, when considering solutions to pharmacy inaccessibility. 
+
+
+## Recent Pharmacy Chain Closures
+
+Recent nationwide trends in pharmacy closures have affected D.C. To explore the implications of these closuresI compiled a list of large pharmacy chain closures and examined the socioeconomic and geographic characteristics of the affected neighborhoods. Ten CVS and Walgreens locations closed between 2024 and 2026 [@noauthor_cvs_nodate; @staff_columbia_2024; @edwards_e_nodate; @noauthor_cvs_nodate-1; @petworth_another_2025; @nichole_walgreens_2026]. Commonly cited reasons include proximity to other locations, population shifts, and store density [@noauthor_cvs_nodate; @edwards_e_nodate].
+
+| Pharmacy | Address | Source |
+|:---|:---|:---|
+| CVS | 1117 10th St NW, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS | 1100 4th St SW, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS | 400 Massachusetts Ave NW, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS (Target) | 1515 New York Ave NE, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS (Target) | 4500 Wisconsin Ave NW, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS (Target) | 7828 Georgia Ave NW, Washington, DC | [Newsweek](https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982) |
+| CVS | 3031 14th St NW, Washington, DC | [The Washington Informer](https://www.washingtoninformer.com/cvs-columbia-heights-closing/) |
+| CVS | 2125 E St NW, Washington, DC | [The GW Hatchet](https://gwhatchet.com/2025/05/01/e-street-cvs-to-shutter-after-65-years-in-business/) |
+| CVS | 717 14th St NW, Washington, DC | [MapQuest](https://www.mapquest.com/us/district-of-columbia/cvs-pharmacy-2458810), [PoPville](https://www.popville.com/2025/11/another-cvs-closing-soon/) |
+| Walgreens | 1815 Connecticut Ave NW, Washington, DC | [Inc.](https://www.inc.com/amaya-nichole/walgreens-closing-stores-list-of-shuttered-locations-2026/91383263) |
+: Identified pharmacy closures in Washington, DC, 2024–2026. {#tbl-pharmacy-closures}
+
+First, I examined whether the distribution of pharmacy closures was consistent with what would be expected based on population density. I ran 100,000 Monte Carlo simulations, randomly assigning ten closures (the observed number of closures) to census tracts across D.C., weighted by population. For each simulation, I calculated the mean population density of the census tracts in which closures occurred. The following plot reveals that the observed mean population density is relatively close to the expected mean.
+
+![](figures/closure_density_monte_carlo.png)
+
+
+However, comparing mean population densities alone provides limited insight into the distribution of closures and the characteristics of the communities most affected. To explore this further, I examined three additional variables: median household income, poverty rate, and percentage of households without a vehicle. For each variable, I calculated the mean across census tracts associated with closures in each of the 100,000 simulations.
+
+The results are visualized below. The first plot reveals that the observed mean median household income is higher than expected based on population alone, although it remains within the expected range of simulated outcomes. The second plot reveals little difference between observed and expected mean poverty rates. Most notably, closures occurred in census tracts with an unusually high mean percentage of households without a vehicle, exceeding 98.7% of simulated means.
+
+![](figures/closure_socioeconomic_monte_carlo.png)
+
+These findings suggest that recent pharmacy closures may exacerbate existing transportation-related barriers to pharmacy accessibility. Given the previously identified association between transportation access and blood pressure medication use, closures in these communities are particularly concerning.
+
+The list of pharmacy closures used in this analysis is not comprehensive and the analysis does not account for newly opened pharmacies. The goal of this analysis was to explore how recent closures of large chain pharmacies might disproportionately affect different communities across D.C.
+
+## Redistribution: A Possible Solution?
+
+While brainstorming possible solutions, I wanted to explore whether re-distributing D.C.’s pharmacies by population density would improve overall pharmacy accessibility. To begin, I calculated the average population-weighted straight-line distance from each census tract’s population-weighted center to the nearest pharmacy. This measurement represents the “average pharmacy accessibility” across D.C., where lower values represent improved accessibility.  Straight-line distance is used instead of walking distance for simplicity of computation and analysis. Population-weighted distances are used so more populated tracts contribute more to the average distance calculation. 
+
+Then, I ran a Monte Carlo simulation placing 110 pharmacies (the current number in D.C.) randomly across D.C. based on population density. For each of the 10,000 simulations, I calculated the new “average pharmacy accessibility”. After running all simulations, I plotted the distribution of pharmacy accessibility scores and compared the observed value to this distribution. The observed value is higher than the theoretical mean value if pharmacies were distributed based on population density alone (Figure 6). These findings suggest that the real weighted average distance to a pharmacy is higher than expected if pharmacies were distributed by population density. We may also conclude that, if pharmacies were re-distributed by population density alone, pharmacy accessibility would likely increase (in other words, the weighted average distance to a pharmacy would decrease). It is not possible to simply uproot every pharmacy in D.C. and relocate it but these findings can help guide future pharmacy placement and urban planning decisions. 
+
+
+![](figures/pharmacy_redistribution_monte_carlo.png)
+
+Next, I examined how redistribution would impact neighborhoods differently based on median household income. I grouped census tracts into low-, middle-, and high-income categories and compared observed population-weighted distances to the expected distances under the simulated pharmacy distributions. Based on these simulations, low-income neighborhoods would experience a 13.8% improvement in geographic pharmacy accessibility, while high-income neighborhoods would experience a 5.3% improvement. Middle-income neighborhoods would experience a 14.1% decline in geographic accessibility.
+
+These results are logical compared to the previous analysis of distribution across neighborhoods. Middle-income neighborhoods have a higher proportion of pharmacies than would be expected based on population density so it follows that these neighborhoods would see a decline in accessibility while low- and high-income neighborhoods see an increase. 
+
+![](figures/pharmacy_redistribution_by_income.png)
+
+It is important to note that the definition of pharmacy accessibility used here is very limited. Pharmacy accessibility relies on many factors that are not captured here, such as individual-level transportation options, pharmacy hours, affordability, insurance acceptance, or medication availability.
+
+## Conclusion
+
+Pharmacy accessibility in Washington, D.C. varies geographically with some neighborhoods experiencing compounding geographic, transportation, and socioeconomic barriers. Transportation was identified as an important predictor in our analysis. Recent pharmacy chain closures may exacerbate existing inequities, particularly in neighborhoods with limited vehicle ownership. Simulation results suggest that alternative pharmacy distributions could improve geographic accessibility in underserved communities. These findings highlight the importance of considering both geographic and socioeconomic factors when making decisions about future pharmacy openings, closures, and public health interventions.
+
+## References
 

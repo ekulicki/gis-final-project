@@ -2,24 +2,6 @@
 title: "Data Ingestion and Cleaning"
 ---
 
-```{r}
-
-
-# install.packages(c(
-#   "tidyverse",
-#   "sf",
-#   "tidycensus",
-#   "tigris",
-#   "mapview",
-#   "osmdata",
-#   "dodgr",
-#   "spdep",
-#   "spatialreg"
-# ))
-
-
-```
-
 
 ```{r}
 
@@ -28,12 +10,14 @@ library(sf)
 library(tidycensus)
 library(tigris)
 library(mapview)
-library(osmdata)
+
+options(tigris_use_cache = TRUE)
+mapviewOptions(basemaps = "Esri.WorldGrayCanvas")
 
 
 ```
 
-# CLEANING PHARMACY DATA
+# Data Ingestion
 
 ```{r}
 
@@ -73,67 +57,9 @@ dim(pop_centers)
 
 health <- read_csv("data/raw/CDC_PLACES_health_census_tracts.csv")
 
-head(health)
-dim(health)
-names(health)
 ```
 
-```{r}
-
-# DC pharmacy map
-mapviewOptions(basemaps = "Esri.WorldGrayCanvas")
-
-mapview(wards, alpha.regions = 0) +
-  mapview(pharmacies, col.regions = "red", cex = 3)
-
-```
-
-```{r}
-pharmacies %>%
-  st_drop_geometry() %>%
-  count(FACTYPE, sort = TRUE)
-
-
-```
-
-```{r}
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  as_tibble() %>%
-  select(NAME, ADDRESS, FACTYPE) %>%
-  arrange(NAME) %>%
-  print(n = Inf)
-
-```
-
-```{r}
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  count(LICENSE_NUMBER) %>%
-  filter(n > 1)
-
-```
-
-```{r}
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  count(ADDRESS, sort = TRUE) %>%
-  filter(n > 1)
-
-```
-
-```{r}
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  filter(ADDRESS == "3800 RESERVOIR RD NW") %>%
-  select(NAME, LICENSE_NUMBER, ADDRESS, ADDRESSLINE2)
-
-```
-
+# Pharmacy Data Cleaning
 
 
 ```{r}
@@ -158,54 +84,10 @@ pharmacies %>%
 
 ```{r}
 
-# check for identical names and coordinates
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  count(NAME, sort = TRUE) %>%
-  filter(n > 1)
-
-
-pharmacies %>%
-  mutate(
-    longitude = st_coordinates(pharmacies)[, 1],
-    latitude = st_coordinates(pharmacies)[, 2]
-  ) %>%
-  st_drop_geometry() %>%
-  group_by(longitude, latitude) %>%
-  filter(n() > 1) %>%
-  select(NAME, ADDRESS, longitude, latitude) %>%
-  ungroup() %>%
-  as_tibble() %>%
-  print(n = Inf, width = Inf)
-
-```
-
-```{r}
-# visualize classifications
-
-mapview(wards, alpha.regions = 0) +
-  mapview(pharmacies, zcol = "classification", cex = 3)
-```
-
-```{r}
-
-pharmacies %>%
-  st_drop_geometry() %>%
-  as_tibble() %>%
-  filter(str_detect(classification, "Review")) %>%
-  select(NAME, ADDRESS, classification) %>%
-  arrange(classification, NAME) %>%
-  print(n = Inf, width = Inf)
-
-```
-
-```{r}
-
-pharmacy_review <- pharmacies %>%
+pharmacy_review_template <- pharmacies %>%
   st_drop_geometry() %>%
   filter(str_detect(classification, "Review")) %>%
-  select(LICENSE_NUMBER, NAME, ADDRESS, classification) %>%
+  dplyr::select(LICENSE_NUMBER, NAME, ADDRESS, classification) %>%
   arrange(classification, NAME) %>%
   mutate(
     public_access = NA_character_,
@@ -215,8 +97,8 @@ pharmacy_review <- pharmacies %>%
   )
 
 write_csv(
-  pharmacy_review,
-  "data/pharmacy_review.csv"
+  pharmacy_review_template,
+  "data/pharmacy_review_template.csv"
 )
 
 ```
@@ -225,17 +107,26 @@ write_csv(
 
 # pharmacies after excluding non-publicly-accessible ones
 
-pharmacy_review <- read_csv("data/pharmacy_review.csv")
+pharmacy_review_completed <- read_csv("data/pharmacy_review_completed.csv")
 
-pharmacy_review %>%
+stopifnot(
+  nrow(pharmacy_review_completed) > 0,
+  all(pharmacy_review_completed$decision %in% c("I", "E")),
+  !anyDuplicated(pharmacy_review_completed$LICENSE_NUMBER),
+  setequal(
+    pharmacy_review_template$LICENSE_NUMBER,
+    pharmacy_review_completed$LICENSE_NUMBER
+  )
+)
+
+pharmacy_review_completed %>%
   count(decision)
 
-
 pharmacies <- pharmacies %>%
-  select(-any_of(c("decision", "decision.x", "decision.y", "final_decision"))) %>%
+  dplyr::select(-any_of(c("decision", "decision.x", "decision.y", "final_decision"))) %>%
   left_join(
-    pharmacy_review %>%
-      select(LICENSE_NUMBER, decision),
+    pharmacy_review_completed %>%
+      dplyr::select(LICENSE_NUMBER, decision),
     by = "LICENSE_NUMBER"
   ) %>%
   mutate(
@@ -286,64 +177,10 @@ st_write(
 ```
 
 
-## Pharmacies just outside of DC
+
+# Census Tract Boundaries
 
 ```{r}
-
-# create DC buffer 2 miles around boundary
-
-dc_boundary <- wards %>%
-  st_union() %>%
-  st_as_sf()
-
-dc_buffer <- dc_boundary %>%
-  st_transform(26918) %>%
-  st_buffer(dist = 3218.688) %>%
-  st_transform(4326)
-
-# 3218.688 meters = 2 miles
-
-mapview(dc_buffer, col.regions = "lightblue", alpha.regions = 0.2) +
-  mapview(wards, alpha.regions = 0) +
-  mapview(pharmacies_clean, col.regions = "red", cex = 3)
-
-
-```
-
-```{r}
-#| eval: false
-
-
-# gather pharmacy locations
-
-set_overpass_url("https://overpass-api.de/api/interpreter")
-
-test_osm <- opq(
-  bbox = c(-77.08, 38.90, -77.05, 38.92),
-  timeout = 30
-) %>%
-  add_osm_feature(key = "amenity", value = "pharmacy") %>%
-  osmdata_sf()
-
-```
-
-
-```{r}
-#| eval: false
-
-nrow(osm_pharmacies$osm_points)
-nrow(osm_pharmacies$osm_polygons)
-nrow(osm_pharmacies$osm_multipolygons)
-
-```
-
-
-# CLEANING CENSUS TRACT DATA
-
-```{r}
-library(tigris)
-
-options(tigris_use_cache = TRUE)
 
 dc_tracts <- tracts(
   state = "DC",
@@ -353,12 +190,6 @@ dc_tracts <- tracts(
   st_transform(4326)
 
 nrow(dc_tracts)
-
-names(dc_tracts)
-
-head(dc_tracts$GEOID)
-
-st_crs(dc_tracts)
 
 
 ```
@@ -380,7 +211,7 @@ st_write(
 
 ```
 
-# POPULATION-WEIGHTED CENTROIDS
+# Population-Weighted Census Tract Centers
 
 ```{r}
 
@@ -389,7 +220,6 @@ pop_centers <- pop_centers %>%
     GEOID = paste0(STATEFP, COUNTYFP, TRACTCE)
   )
 
-head(pop_centers)
 
 ```
 
@@ -434,8 +264,8 @@ mapview(dc_tracts, alpha.regions = 0) +
 ```{r}
 # quick check
 centroid_check <- st_join(
-  pop_centers_sf %>% select(GEOID),
-  dc_tracts %>% select(GEOID),
+  pop_centers_sf %>% dplyr::select(GEOID),
+  dc_tracts %>% dplyr::select(GEOID),
   join = st_within,
   left = TRUE
 )
@@ -452,11 +282,6 @@ centroid_check %>%
   filter(GEOID.x != GEOID.y) %>%
   st_drop_geometry()
 
-mismatched_centroids <- centroid_check %>%
-  filter(GEOID.x != GEOID.y)
-
-mapview(dc_tracts, alpha.regions = 0) +
-  mapview(mismatched_centroids, col.regions = "red", cex = 5)
 
 ```
 
@@ -472,13 +297,11 @@ st_write(
 ```
 
 
-# DEMOGRAPHIC/SOCIOECONOMIC DATA
+# Demographic and Socioeconomic Data
 
 ```{r}
 
-# API key needed here
 
-library(tidycensus)
 acs_vars <- c(
   median_income = "B19013_001",
   total_population = "B01003_001",
@@ -501,11 +324,7 @@ dc_acs <- get_acs(
   geometry = FALSE
 )
 
-dim(dc_acs)
 
-names(dc_acs)
-
-head(dc_acs)
 
 sum(dc_acs$GEOID %in% dc_tracts$GEOID)
 
@@ -519,7 +338,7 @@ colSums(is.na(dc_acs))
 
 dc_acs %>%
   filter(is.na(median_incomeE)) %>%
-  select(GEOID, total_populationE, total_householdsE,
+  dplyr::select(GEOID, total_populationE, total_householdsE,
          median_incomeE, median_incomeM) %>%
   print(n = Inf)
 
@@ -536,20 +355,20 @@ mapview(dc_tracts, alpha.regions = 0) +
 
 dc_acs <- dc_acs %>%
   mutate(
-    pct_no_vehicle = 100 * no_vehicleE / total_householdsE,
-    pct_black = 100 * black_populationE / total_populationE,
-    pct_white = 100 * white_populationE / total_populationE,
-    pct_hispanic = 100 * hispanic_populationE / total_populationE,
-    pct_poverty = 100 * below_povertyE / poverty_populationE
+    pct_no_vehicle = if_else(total_householdsE > 0, 100 * no_vehicleE / total_householdsE, NA_real_),
+    pct_black = if_else(total_populationE > 0, 100 * black_populationE / total_populationE, NA_real_),
+    pct_white = if_else(total_populationE > 0, 100 * white_populationE / total_populationE, NA_real_),
+    pct_hispanic = if_else(total_populationE > 0, 100 * hispanic_populationE / total_populationE, NA_real_),
+    pct_poverty = if_else(poverty_populationE > 0, 100 * below_povertyE / poverty_populationE, NA_real_)
   )
 
 dc_acs %>%
-  select(starts_with("pct_")) %>%
+  dplyr::select(starts_with("pct_")) %>%
   summary()
 
-sum(dc_acs$total_householdsE == 0)
-sum(dc_acs$total_populationE == 0)
-sum(dc_acs$poverty_populationE == 0)
+sum(dc_acs$total_householdsE == 0, na.rm = TRUE)
+sum(dc_acs$total_populationE == 0, na.rm = TRUE)
+sum(dc_acs$poverty_populationE == 0, na.rm = TRUE)
 
 ```
 
@@ -559,7 +378,7 @@ sum(dc_acs$poverty_populationE == 0)
 
 dc_acs %>%
   filter(is.na(median_incomeE)) %>%
-  select(
+  dplyr::select(
     GEOID,
     total_populationE,
     total_householdsE,
@@ -574,23 +393,11 @@ dc_acs %>%
 
 dc_acs %>%
   filter(total_householdsE == 0) %>%
-  select(GEOID, total_populationE, total_householdsE,
+  dplyr::select(GEOID, total_populationE, total_householdsE,
          median_incomeE, pct_poverty)
 
 ```
 
-```{r}
-
-dc_acs <- dc_acs %>%
-  mutate(
-    pct_no_vehicle = if_else(
-      total_householdsE > 0,
-      pct_no_vehicle,
-      NA_real_
-    )
-  )
-
-```
 
 
 ```{r}
@@ -599,7 +406,7 @@ dc_acs <- dc_acs %>%
   left_join(
     dc_tracts %>%
       st_drop_geometry() %>%
-      select(GEOID, ALAND),
+      dplyr::select(GEOID, ALAND),
     by = "GEOID"
   ) %>%
   mutate(
@@ -617,13 +424,13 @@ write_csv(dc_acs, "data/processed/dc_acs.csv")
 
 ```
 
-# HEALTH DATA
+# Health Data
 
 ```{r}
 
 dc_health <- health %>%
   filter(StateAbbr == "DC") %>%
-  select(
+  dplyr::select(
     GEOID = TractFIPS,
     diabetes = DIABETES_CrudePrev,
     hypertension = BPHIGH_CrudePrev,
@@ -637,10 +444,6 @@ dc_health <- health %>%
 ```
 
 ```{r}
-
-dim(dc_health)
-
-head(dc_health)
 
 sum(duplicated(dc_health$GEOID))
 
@@ -658,13 +461,13 @@ write_csv(dc_health, "data/processed/dc_health.csv")
 
 ```
 
-# FULL DATASET
+# Combined Census Tract Dataset
 
 ```{r}
 
 dc_base_df <- dc_tracts %>%
   left_join(
-    dc_acs %>% select(-ALAND),
+    dc_acs %>% dplyr::select(-ALAND),
     by = "GEOID"
   ) %>%
   left_join(
@@ -678,7 +481,6 @@ sum(duplicated(dc_base_df$GEOID))
 
 colSums(is.na(st_drop_geometry(dc_base_df)))
 
-names(dc_base_df)
 
 ```
 
@@ -694,15 +496,13 @@ dc_base_df <- dc_base_df %>%
   )
 
 
-
 ```
+
+
+The following two tracts are assigned "NA" for pct_poverty_adj: 11001000201 and 11001009511. Both encompass university campuses (Georgetown and Catholic, respectively) and are therefore not comparable to other neighborhoods in terms of socioeconomic characteristics due to large student populations and atypical household structures. 
 
 ```{r}
 
-
-# dc_base_df <- dc_base_df %>%
-#   select(-NAME.x) %>%
-#   rename(NAME = NAME.y)
 
 
 st_write(

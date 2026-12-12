@@ -1,5 +1,5 @@
 ---
-title: "Pharmacy Closures"
+title: "Spatial Patterns of Pharmacy Locations and Closures"
 ---
 
 ```{r}
@@ -9,36 +9,6 @@ knitr::opts_knit$set(root.dir = here::here())
 
 
 ```
-
-Null hypothesis: The spatial distribution of pharmacy closures is consistent with random locations weighted by population density.
-
-
-
-Alternative hypothesis: Pharmacy closures exhibit a spatial distribution that differs from what would be expected based on population density alone.
-
-
-(My original pharmacy list is from 2026)
-
-CVS pharmacy closures 2024-2025:
-
-1117 10th St. NW
-1100 4th St. SW
-400 Massachusetts Ave. NW
-1515 New York Ave. NE
-4500 Wisconsin Ave. NW
-7828 Georgia Ave. NW
-7235 Wisconsin Ave., Bethesda
-3031 14th St. NW 
-2125 E St. NW 
-717 14th St. NW 
-
-Target closures (2024):
-1515 New York Avenue, NE
-4500 Wisconsin Avenue, NW
-7828 Georgia Avenue, NW
-
-Walgreens/RiteAid:
-1815 Connecticut Ave. NW (Dupont Circle / Kalorama).
 
 
 
@@ -54,9 +24,6 @@ set.seed(6805)
 
 
 ```
-
-
-
 
 
 
@@ -441,10 +408,6 @@ ggplot(tibble(nnd = simulated_nnd), aes(x = nnd)) +
 ```
 
 
-Conclusion: Mean nearest-neighbor for observed closures is in normal range for the simulated closures based on population density.
-
-
-# Part 2: Are the closures abnormal in terms of socioeconomic factors/
 
 ```{r}
 
@@ -599,17 +562,14 @@ print(characteristics_comparison, width = Inf)
 ```
 
 
-The mean observed values were all in expected range except vehicle ownership! Observed value for vehicle ownership was higher than 98.7% of simulation means. Conclusion: we know that in 2026, transportation was a predictor of phamacy access and medication use. Recent closures of big pharmacies likely will worsen these numbers! Or are the reason they are currently low!
-
-
 # Visualize simulations
 
 ```{r}
 variable_labels <- c(
-  median_income = "Median Household Income ($)",
-  poverty = "Poverty Rate (%)",
-  no_vehicle = "Households Without a Vehicle (%)",
-  density = "Population Density (People/km²)"
+  median_income = "Mean Median Household Income ($)",
+  poverty = "Mean Poverty Rate (%)",
+  no_vehicle = "Mean Households Without a Vehicle (%)",
+  density = "Mean Population Density (People/km²)"
 )
 
 simulation_plot_data <- simulated_characteristics %>%
@@ -617,175 +577,156 @@ simulation_plot_data <- simulated_characteristics %>%
     cols = everything(),
     names_to = "variable",
     values_to = "value"
+  ) %>%
+  mutate(
+    variable = factor(
+      variable,
+      levels = c("density", "median_income", "poverty", "no_vehicle")
+    )
   )
 ```
 
+
 ```{r}
-closure_mc_plot <- ggplot(
-  simulation_plot_data,
-  aes(x = value)
+
+create_closure_plot <- function(variables) {
+
+  ggplot(
+    simulation_plot_data %>%
+      filter(variable %in% variables),
+    aes(x = value)
+  ) +
+    geom_histogram(
+      bins = 40,
+      fill = "#C7D9F8",
+      color = "white"
+    ) +
+    geom_vline(
+      data = characteristics_comparison %>%
+        filter(variable %in% variables),
+      aes(
+        xintercept = expected,
+        color = "Expected",
+        linetype = "Expected"
+      ),
+      linewidth = 1,
+      key_glyph = "path"
+    ) +
+    geom_vline(
+      data = characteristics_comparison %>%
+        filter(variable %in% variables),
+      aes(
+        xintercept = observed,
+        color = "Observed",
+        linetype = "Observed"
+      ),
+      linewidth = 1.3,
+      key_glyph = "path"
+    ) +
+    scale_color_manual(
+      name = NULL,
+      values = c(
+        "Expected" = "#3E82EA",
+        "Observed" = "#FF4D4D"
+      )
+    ) +
+    scale_linetype_manual(
+      name = NULL,
+      values = c(
+        "Expected" = "solid",
+        "Observed" = "dashed"
+      )
+    ) +
+    scale_x_continuous(
+      labels = scales::label_comma()
+    ) +
+    labs(
+      x = NULL,
+      y = "Frequency"
+    ) +
+    theme_minimal(base_family = "Helvetica") +
+    theme(
+      strip.text = element_text(
+        face = "bold", size = 12
+      ),
+      axis.text = element_text(size = 11),
+      axis.title = element_text(size = 12),
+      panel.grid.minor = element_blank(),
+      panel.spacing = grid::unit(1, "cm"),
+      legend.position = "bottom",
+      legend.text = element_text(size = 11),
+      legend.key.width = grid::unit(2, "cm")
+    )
+}
+
+
+```
+
+```{r}
+
+# pop density monte carlo
+
+density_mc_plot <- create_closure_plot("density") +
+  labs(
+    x = "Mean Population Density (People/km²)"
+  )
+
+density_mc_plot
+
+
+```
+
+```{r}
+
+ggsave(
+  "figures/closure_density_monte_carlo.png",
+  plot = density_mc_plot,
+  width = 10,
+  height = 5,
+  units = "in",
+  dpi = 400,
+  bg = "white"
+)
+
+
+```
+
+```{r}
+
+# socioeconomic variables
+closure_mc_plot <- create_closure_plot(
+  c("median_income", "poverty", "no_vehicle")
 ) +
-  geom_histogram(
-    bins = 40,
-    fill = "#9BB7CC",
-    color = "white"
-  ) +
-  geom_vline(
-    data = characteristics_comparison,
-    aes(xintercept = expected),
-    color = "#52758E",
-    linewidth = 0.9,
-    linetype = "dotted"
-  ) +
-  geom_vline(
-    data = characteristics_comparison,
-    aes(xintercept = observed),
-    color = "#792F49",
-    linewidth = 1.2,
-    linetype = "dashed"
-  ) +
   facet_wrap(
     ~variable,
     scales = "free",
-    ncol = 2,
+    ncol = 3,
     labeller = as_labeller(variable_labels)
-  ) +
-  scale_x_continuous(
-    labels = scales::label_comma()
-  ) +
-  labs(
-    title = "Neighborhood Characteristics of Pharmacy Closures",
-    subtitle = "100,000 population-weighted Monte Carlo simulations",
-    x = NULL,
-    y = "Frequency",
-    caption = "Burgundy dashed line: observed | Blue dotted line: expected"
-  ) +
-  theme_minimal(base_family = "Helvetica") +
-  theme(
-    plot.title = element_text(
-      face = "bold", size = 18, hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      size = 12, hjust = 0.5
-    ),
-    strip.text = element_text(
-      face = "bold", size = 12
-    ),
-    axis.text = element_text(size = 10),
-    panel.grid.minor = element_blank(),
-    panel.spacing = grid::unit(1.5, "cm"),
-    plot.caption = element_text(hjust = 0.5)
   )
 
 closure_mc_plot
 
+
 ```
 
+
 ```{r}
+
+
 
 ggsave(
   "figures/closure_socioeconomic_monte_carlo.png",
   plot = closure_mc_plot,
-  width = 12,
-  height = 8,
-  units = "in",
-  dpi = 400,
-  bg = "white"
-)
-```
-
-```{r}
-
-ggsave(
-  "figures/closure_socioeconomic_monte_carlo.png",
-  plot = closure_mc_plot,
-  width = 12,
-  height = 8,
-  units = "in",
-  dpi = 400,
-  bg = "white"
-)
-```
-
-```{r}
-vehicle_mc_plot <- ggplot(
-  simulated_characteristics,
-  aes(x = no_vehicle)
-) +
-  geom_histogram(
-    bins = 40,
-    fill = "#9BB7CC",
-    color = "white"
-  ) +
-  geom_vline(
-    aes(
-      xintercept = mean(simulated_characteristics$no_vehicle, na.rm = TRUE),
-      color = "Expected",
-      linetype = "Expected"
-    ),
-    linewidth = 1,
-    key_glyph = "path"
-  ) +
-  geom_vline(
-    aes(
-      xintercept = observed_characteristics$no_vehicle,
-      color = "Observed",
-      linetype = "Observed"
-    ),
-    linewidth = 1.3,
-    key_glyph = "path"
-  ) +
-  scale_color_manual(
-    name = NULL,
-    values = c(
-      "Expected" = "#52758E",
-      "Observed" = "#792F49"
-    )
-  ) +
-  scale_linetype_manual(
-    name = NULL,
-    values = c(
-      "Expected" = "dotted",
-      "Observed" = "dashed"
-    )
-  ) +
-  labs(
-    title = "Household Vehicle Ownership and Pharmacy Closures",
-    subtitle = "100,000 population-weighted Monte Carlo simulations",
-    x = "Mean Percentage of Households Without a Vehicle",
-    y = "Frequency"
-  ) +
-  theme_minimal(base_family = "Helvetica") +
-  theme(
-    plot.title = element_text(
-      face = "bold", size = 18, hjust = 0.5
-    ),
-    plot.subtitle = element_text(
-      size = 12, hjust = 0.5
-    ),
-    axis.text = element_text(size = 11),
-    axis.title = element_text(size = 12),
-    panel.grid.minor = element_blank(),
-    legend.position = "bottom",
-    legend.text = element_text(size = 11),
-    legend.key.width = grid::unit(1.5, "cm")
-  )
-
-vehicle_mc_plot
-```
-
-```{r}
-ggsave(
-  "figures/closure_vehicle_monte_carlo.png",
-  plot = vehicle_mc_plot,
-  width = 10,
-  height = 6,
+  width = 16,
+  height = 5,
   units = "in",
   dpi = 400,
   bg = "white"
 )
 
+
 ```
+
 
 # Monte Carlo for all DC pharmacies by population density
 ```{r}
@@ -895,7 +836,7 @@ pharmacy_mc_plot <- ggplot(
   ) +
   labs(
     title = "Spatial Clustering of Existing Pharmacies",
-    subtitle = "100,000 population-weighted Monte Carlo simulations",
+    subtitle = "1,000 population-weighted Monte Carlo simulations",
     x = "Mean Nearest-Neighbor Distance (Meters)",
     y = "Frequency"
   ) +
@@ -1102,180 +1043,8 @@ observed_income_quadrat
 
 
 ```{r}
-
-compute_income_counts <- function(sim_ppp) {
-  sim_counts <- quadratcount(
-    sim_ppp,
-    tess = income_tess
-  ) %>%
-    as.vector()
-
-  names(sim_counts) <- names(income_windows)
-
-  return(sim_counts)
-}
-
-```
-
-```{r}
-
 set.seed(6805)
 
-sim_pharmacy_ppp <- rpoint(
-  n = pharmacy_ppp$n,
-  f = population_im,
-  win = dc_window
-)
-
-compute_income_counts(sim_pharmacy_ppp)
-
-```
-
-```{r}
-
-set.seed(6805)
-
-n_sim <- 10000
-
-simulated_income_counts <- replicate(n_sim, {
-  sim_ppp <- rpoint(
-    n = pharmacy_ppp$n,
-    f = population_im,
-    win = dc_window
-  )
-
-  compute_income_counts(sim_ppp)
-}) %>%
-  t() %>%
-  as_tibble()
-
-summary(simulated_income_counts)
-
-```
-
-```{r}
-
-table(rowSums(simulated_income_counts))
-
-```
-
-```{r}
-observed_counts <- as.vector(observed_income_quadrat)
-names(observed_counts) <- names(income_windows)
-
-income_mc_comparison <- map_dfr(
-  names(observed_counts),
-  function(group) {
-    observed <- observed_counts[[group]]
-    simulated <- simulated_income_counts[[group]]
-
-    tibble(
-      income_group = group,
-      observed = observed,
-      expected = mean(simulated),
-      difference = observed - mean(simulated),
-      pct_difference = 100 * (observed - mean(simulated)) /
-        mean(simulated),
-      lower_95 = quantile(simulated, 0.025),
-      upper_95 = quantile(simulated, 0.975),
-      observed_percentile = 100 * mean(simulated <= observed)
-    )
-  }
-)
-
-print(income_mc_comparison, width = Inf)
-
-```
-
-```{r}
-income_boundary <- income_tracts %>%
-  st_union()
-
-uncovered_area <- st_difference(
-  dc_boundary %>%
-    st_transform(26918) %>%
-    st_geometry(),
-  income_boundary
-)
-
-```
-
-```{r}
-#| eval: false
-
-mapview(
-  st_as_sf(uncovered_area) %>%
-    st_transform(4326),
-  col.regions = "red",
-  alpha.regions = 0.8
-)
-
-
-```
-
-```{r}
-100 * sum(st_area(uncovered_area)) /
-  sum(st_area(st_transform(dc_boundary, 26918)))
-
-
-```
-
-```{r}
-
-income_window <- intersect.owin(
-  dc_window,
-  as.owin(income_boundary)
-)
-
-income_population_im <- population_im[
-  income_window,
-  drop = FALSE
-]
-plot(
-  income_population_im,
-  main = "Population Density Within Income Regions"
-)
-
-set.seed(6805)
-
-test_income_counts <- replicate(1000, {
-  sim_ppp <- rpoint(
-    n = pharmacy_ppp$n,
-    f = income_population_im,
-    win = income_window
-  )
-
-  compute_income_counts(sim_ppp)
-}) %>%
-  t() %>%
-  as_tibble()
-
-table(rowSums(test_income_counts))
-class(income_population_im)
-
-```
-
-```{r}
-
-set.seed(6805)
-
-test_income_counts <- replicate(1000, {
-  sim_ppp <- rpoint(
-    n = pharmacy_ppp$n,
-    f = income_population_im,
-    win = income_window
-  )
-
-  compute_income_counts(sim_ppp)
-}) %>%
-  t() %>%
-  as_tibble()
-
-table(rowSums(test_income_counts))
-
-```
-
-```{r}
 
 n_sim <- 100000
 
@@ -1290,10 +1059,10 @@ simulated_income_counts <- rmultinom(
   t() %>%
   as_tibble(.name_repair = "minimal")
 
-colnames(simulated_income_counts) <- c(
-  "Low", "Medium", "High", "Unknown"
+colnames(simulated_income_counts) <- replace_na(
+  as.character(income_comparison$income_group),
+  "Unknown"
 )
-
 summary(simulated_income_counts)
 
 table(rowSums(simulated_income_counts))

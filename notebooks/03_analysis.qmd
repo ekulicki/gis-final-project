@@ -1,0 +1,908 @@
+---
+title: "Analysis"
+---
+
+## Data Ingestion
+```{r}
+
+library(tidyverse)
+library(sf)
+library(spdep)
+library(ggpattern)
+library(ppcor)
+
+dc_full_df <- st_read("data/processed/dc_full_df.geojson")
+
+dc_analysis <- dc_full_df %>%
+  filter(!is.na(walking_distance_miles))
+
+dim(dc_analysis)
+```
+
+## Exploratory Maps
+```{r}
+#| eval: false
+
+mapview(dc_full_df, zcol = "median_incomeE")
+
+```
+
+```{r}
+#| eval: false
+
+mapview(dc_full_df, zcol = "pct_poverty_adj")
+
+```
+
+```{r}
+#| eval: false
+mapview(dc_full_df, zcol = "pct_no_vehicle")
+
+```
+
+```{r}
+#| eval: false
+mapview(dc_full_df, zcol = "population_density")
+```
+
+## Descriptive Statistics
+
+```{r}
+# stats
+
+dc_analysis %>%
+  st_drop_geometry() %>%
+  summarise(
+    total_tracts = n(),
+    total_population = sum(total_populationE),
+    mean_distance = mean(walking_distance_miles),
+    median_distance = median(walking_distance_miles),
+    weighted_mean_distance = weighted.mean(
+      walking_distance_miles, total_populationE
+    ),
+    tracts_over_half_mile = sum(walking_distance_miles > 0.5),
+    tracts_over_one_mile = sum(walking_distance_miles > 1),
+    population_over_half_mile = sum(
+      total_populationE[walking_distance_miles > 0.5]
+    ),
+    population_over_one_mile = sum(
+      total_populationE[walking_distance_miles > 1]
+    ),
+    pct_population_over_half_mile =
+      100 * population_over_half_mile / total_population,
+    pct_population_over_one_mile =
+      100 * population_over_one_mile / total_population
+  ) %>%
+  pivot_longer(everything()) %>%
+  print(n = Inf)
+```
+
+Finding: 41,230 residents live in census tracts whose population-weighted centroids are more than one mile from the nearest pharmacy.
+
+## Correlation Analysis
+```{r}
+
+# correlation between health factors, demographic info, and pharmacy accessibility
+correlation_vars <- dc_analysis %>%
+  st_drop_geometry() %>%
+  dplyr::select(
+    walking_distance_miles,
+    median_incomeE,
+    pct_poverty_adj,
+    pct_no_vehicle,
+    pct_black,
+    pct_white,
+    pct_hispanic,
+    population_density,
+    diabetes,
+    hypertension,
+    bp_medication,
+    coronary_heart_disease,
+    uninsured,
+    mobility_disability,
+    lack_transportation
+  )
+
+cor_matrix <- cor(
+  correlation_vars,
+  use = "pairwise.complete.obs",
+  method = "pearson"
+)
+
+cor_matrix[, "walking_distance_miles"] %>%
+  sort(decreasing = TRUE) %>%
+  round(3)
+
+```
+
+```{r}
+
+cor_df <- tibble(
+  variable = rownames(cor_matrix),
+  correlation = cor_matrix[, "walking_distance_miles"]
+) %>%
+  filter(variable != "walking_distance_miles")
+
+correlations_barplot <- ggplot(cor_df, aes(
+  x = correlation,
+  y = reorder(variable, correlation),
+  fill = correlation
+)) +
+  geom_col(width = 0.7) +
+  geom_vline(xintercept = 0, color = "grey40") +
+  scale_fill_gradient2(
+    low = "#414487",
+    mid = "#F0F0F0",
+    high = "#E5B94E",
+    midpoint = 0,
+    limits = c(-1, 1)
+  ) +
+  labs(
+    title = "Correlates of Pharmacy Accessibility",
+    subtitle = "Pearson correlations with walking distance",
+    x = "Correlation coefficient",
+    y = NULL
+  ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 18),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+# save plot
+
+ggsave(
+  "figures/correlations_barplot.png",
+  plot = correlations_barplot,
+  width = 10,
+  height = 7,
+  units = "in",
+  dpi = 300,
+  bg = "white"
+)
+```
+
+
+```{r}
+#| fig-width: 11
+#| fig-height: 10
+
+
+cor_labels <- c(
+  "Walking distance",
+  "Median income",
+  "Poverty",
+  "No vehicle",
+  "Black population",
+  "White population",
+  "Hispanic population",
+  "Population density",
+  "Diabetes",
+  "Hypertension",
+  "BP medication",
+  "Heart disease",
+  "Uninsured",
+  "Mobility disability",
+  "Lack of transport"
+)
+
+cor_matrix_plot <- cor_matrix
+
+rownames(cor_matrix_plot) <- cor_labels
+colnames(cor_matrix_plot) <- cor_labels
+
+
+
+
+corrplot(
+  cor_matrix_plot,
+  method = "color",
+  type = "lower",
+  order = "hclust",
+  col = colorRampPalette(
+    c("#414487", "white", "#E5B94E")
+  )(200),
+  addCoef.col = "grey20",
+  number.cex = 0.7,
+  number.font = 1,
+  tl.col = "grey20",
+  tl.cex = 0.8,
+  tl.srt = 45,
+  cl.cex = 0.8,
+  diag = FALSE,
+  addgrid.col = "white"
+)
+
+
+```
+
+```{r}
+
+# save figure
+png(
+  "figures/correlation_heatmap.png",
+  width = 11,
+  height = 10,
+  units = "in",
+  res = 300
+)
+
+corrplot(
+  cor_matrix_plot,
+  method = "color",
+  type = "lower",
+  order = "hclust",
+  col = colorRampPalette(
+    c("#414487", "white", "#E5B94E")
+  )(200),
+  addCoef.col = "grey20",
+  number.cex = 0.7,
+  number.font = 1,
+  tl.col = "grey20",
+  tl.cex = 0.8,
+  tl.srt = 45,
+  diag = FALSE,
+  addgrid.col = "white"
+)
+
+dev.off()
+
+```
+
+
+## Spatial Autocorrelation
+```{r}
+# using "queen" neighbor definition
+
+dc_analysis <- dc_analysis %>%
+  st_transform(26918)
+
+dc_neighbors <- poly2nb(
+  dc_analysis,
+  queen = TRUE,
+  row.names = dc_analysis$GEOID
+)
+
+summary(dc_neighbors)
+
+```
+
+```{r}
+summary(card(dc_neighbors))
+
+# Identify tracts with no neighbors
+dc_analysis$GEOID[card(dc_neighbors) == 0]
+
+# Number of connected spatial subgraphs
+n.comp.nb(dc_neighbors)$nc
+
+```
+
+```{r}
+# weights
+
+dc_weights <- nb2listw(
+  dc_neighbors,
+  style = "W",
+  zero.policy = FALSE
+)
+
+summary(dc_weights)
+
+```
+
+## Global Moran's I
+
+
+```{r}
+
+moran_result <- moran.test(
+  dc_analysis$walking_distance_miles,
+  dc_weights,
+  alternative = "greater"
+)
+
+moran_result
+```
+
+```{r}
+
+set.seed(42)
+
+moran_mc <- moran.mc(
+  dc_analysis$walking_distance_miles,
+  dc_weights,
+  nsim = 100000,
+  alternative = "greater"
+)
+
+moran_mc
+```
+
+Observed Moran's I: 0.4093
+Expected Moran's I under H0: −0.0050
+
+```{r}
+# Extract simulated statistics (excluding observed statistic)
+mc_df <- tibble(
+  moran_i = moran_mc$res[1:100000]
+)
+
+observed_i <- as.numeric(moran_mc$statistic)
+
+mc_plot <- ggplot(mc_df, aes(x = moran_i)) +
+  geom_histogram(
+    bins = 45,
+    fill = "#414487",
+    color = "white",
+    linewidth = 0.2
+  ) +
+  geom_vline(
+    xintercept = observed_i,
+    color = "#fb7d2e",
+    linewidth = 1.2,
+    linetype = "dashed"
+  ) +
+  annotate(
+    "text",
+    x = observed_i - 0.015,
+    y = Inf,
+    label = "Observed I = 0.40",
+    hjust = 1,
+    vjust = 1.5,
+    color = "#fb7d2e",
+    size = 4
+  ) +
+  labs(
+    title = "Spatial Clustering of Pharmacy Accessibility",
+    subtitle = "Monte Carlo permutation test (100,000 simulations)",
+    x = "Moran's I",
+    y = "Frequency"
+    ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      size = 18,
+      color = "#243B53"
+    ),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_blank(),
+    plot.margin = margin(15, 15, 15, 15)
+  )
+
+mc_plot
+
+ggsave(
+  "figures/moran_monte_carlo.png",
+  plot = mc_plot,
+  width = 9,
+  height = 5,
+  dpi = 300,
+  bg = "white"
+)
+
+```
+
+```{r}
+
+# moran scatterplot
+moran.plot(
+  dc_analysis$walking_distance_miles,
+  dc_weights,
+  xlab = "Walking distance (miles)",
+  ylab = "Spatially lagged walking distance (miles)",
+  main = "Moran Scatterplot of Pharmacy Accessibility",
+  pch = 19,
+  col = "#414487",
+  labels = FALSE
+)
+
+# save figure
+dev.copy(
+  png,
+  filename = "figures/moran_scatterplot.png",
+  width = 10,
+  height = 6,
+  units = "in",
+  res = 300,
+  bg = "white"
+)
+
+dev.off()
+```
+
+## Local Moran's I
+
+```{r}
+
+set.seed(42)
+
+local_moran <- localmoran_perm(
+  dc_analysis$walking_distance_miles,
+  dc_weights,
+  nsim = 9999,
+  alternative = "two.sided"
+)
+
+head(local_moran)
+
+colnames(local_moran)
+
+dim(local_moran)
+
+summary(local_moran[, "Ii"])
+```
+
+```{r}
+dc_analysis <- dc_analysis %>%
+  mutate(
+    local_I = local_moran[, "Ii"]
+  )
+
+
+local_moran_plot <- ggplot(dc_analysis) +
+  geom_sf(
+    aes(fill = local_I),
+    color = "white",
+    linewidth = 0.2
+  ) +
+  scale_fill_gradient2(
+    low = "#414487",
+    mid = "white",
+    high = "#D49B20",
+    midpoint = 0,
+    name = "Local Moran's I"
+  ) +
+  labs(
+    title = "Local Spatial Autocorrelation",
+    subtitle = "Walking distance to the nearest pharmacy"
+  ) +
+  theme_void(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      size = 18
+    ),
+    legend.position = "bottom"
+  )
+
+local_moran_plot
+
+```
+
+
+```{r}
+
+dc_analysis <- dc_analysis %>%
+  mutate(
+    distance_z = as.numeric(scale(walking_distance_miles)),
+    distance_lag = lag.listw(
+      dc_weights, distance_z, zero.policy = TRUE
+    ),
+    cluster = case_when(
+      distance_z > 0 & distance_lag > 0 ~ "High-High",
+      distance_z < 0 & distance_lag < 0 ~ "Low-Low",
+      distance_z > 0 & distance_lag < 0 ~ "High-Low",
+      distance_z < 0 & distance_lag > 0 ~ "Low-High"
+    )
+  )
+```
+
+```{r}
+ggplot(dc_analysis) +
+  geom_sf(aes(fill = cluster),
+          color = "white", linewidth = 0.2) +
+  scale_fill_manual(
+    values = c(
+      "High-High" = "#B2182B",
+      "Low-Low" = "#2166AC",
+      "High-Low" = "#EF8A62",
+      "Low-High" = "#67A9CF"
+    ),
+    name = "Spatial quadrant"
+  ) +
+  labs(
+    title = "Spatial Patterns of Pharmacy Accessibility",
+    subtitle = "Local Moran's I quadrants"
+  ) +
+  theme_void(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(face = "bold", size = 18),
+    legend.position = "bottom"
+  )
+
+```
+
+```{r}
+
+dc_analysis %>%
+  st_drop_geometry() %>%
+  group_by(cluster) %>%
+  summarise(
+    n_tracts = n(),
+    population = sum(total_populationE),
+    mean_distance = mean(walking_distance_miles)
+  ) %>%
+  mutate(
+    pct_tracts = 100 * n_tracts / sum(n_tracts),
+    pct_population = 100 * population / sum(population)
+  )
+```
+
+## Vehicle Access and Pharmacy Accessibility
+```{r}
+# adding vehicle ownership
+
+dc_analysis %>%
+  st_drop_geometry() %>%
+  group_by(cluster) %>%
+  summarise(
+    n_tracts = n(),
+    population = sum(total_populationE),
+    mean_distance = mean(walking_distance_miles),
+    mean_pct_no_vehicle = mean(pct_no_vehicle, na.rm = TRUE)
+  )
+
+vehicle_cluster_plot <- ggplot(
+  dc_analysis,
+  aes(x = cluster, y = pct_no_vehicle, fill = cluster)
+) +
+  geom_boxplot(alpha = 0.8) +
+  scale_fill_manual(
+    values = c(
+      "High-High" = "#B2182B",
+      "Low-Low" = "#2166AC",
+      "High-Low" = "#EF8A62",
+      "Low-High" = "#67A9CF"
+    )
+  ) +
+  labs(
+    title = "Vehicle Access by Spatial Quadrant",
+    x = "Pharmacy accessibility quadrant",
+    y = "Households without a vehicle (%)"
+  ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 18)
+  )
+
+vehicle_cluster_plot
+
+```
+
+## Compounding Accessibility Barriers
+```{r}
+
+# vulnerability = longer walking distances and low vehicle access
+
+mean_no_vehicle <- mean(
+  dc_analysis$pct_no_vehicle,
+  na.rm = TRUE
+)
+
+mean_no_vehicle
+
+dc_analysis <- dc_analysis %>%
+  mutate(
+    vulnerability = case_when(
+      is.na(pct_no_vehicle) ~ "Missing data",
+      cluster == "High-High" &
+        pct_no_vehicle > mean_no_vehicle ~ "Both barriers",
+      cluster == "High-High" ~ "Distance barrier only",
+      pct_no_vehicle > mean_no_vehicle ~ "Vehicle barrier only",
+      TRUE ~ "Neither barrier"
+    )
+  )
+
+table(dc_analysis$vulnerability)
+
+
+```
+
+```{r}
+
+sum(dc_analysis$pct_poverty_adj >= 25, na.rm = TRUE)
+
+# map vulnerability
+vulnerability_plot <- ggplot(dc_analysis) +
+  geom_sf(
+    aes(fill = vulnerability),
+    color = "white",
+    linewidth = 0.2
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Neither barrier" = "#F4F2EF",
+      "Distance barrier only" = "#E5E85B",
+      "Vehicle barrier only" = "#55B88A",
+      "Both barriers" = "#253B80",
+      "Missing data" = "#B5B5B5"
+    ),
+    labels = c(
+      "Neither barrier" = "Neither",
+      "Distance barrier only" = "Limited pharmacy proximity",
+      "Vehicle barrier only" = "Limited vehicle access",
+      "Both barriers" = "Both barriers",
+      "Missing data" = "Missing data"
+    ),
+    name = "Accessibility barriers",
+    breaks = c(
+    "Both barriers",
+    "Distance barrier only",
+    "Vehicle barrier only",
+    "Neither barrier",
+    "Missing data"
+  )) +
+  labs(
+    title = "Compounding Barriers to Pharmacy Access") +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    plot.title = element_text(face = "bold", size = 18),
+    legend.position = "right",
+    legend.direction = "vertical",
+    panel.background = element_rect(fill = "white", color = NA),
+    plot.background = element_rect(fill = "white", color = NA),
+    panel.grid = element_blank(),
+    axis.text = element_blank(),
+    axis.title = element_blank(),
+    axis.ticks = element_blank()
+  ) +
+  guides(fill = guide_legend(ncol = 1, title.position = "top"))
+
+
+vulnerability_plot <- vulnerability_plot +
+  geom_sf_pattern(
+    data = dc_analysis %>%
+      filter(pct_poverty_adj >= 25),
+    aes(pattern = "Poverty rate ≥ 25%"),
+    inherit.aes = FALSE,
+    fill = NA,
+    color = NA,
+    pattern_fill = "#ffffff",
+  pattern_colour = "#ffffff",
+  pattern_angle = 45,
+  pattern_density = 0.12,
+  pattern_spacing = 0.018,
+  pattern_size = 0.1,
+  pattern_alpha = 0.85,
+  pattern_key_scale_factor = 1.5
+  ) +
+  scale_pattern_manual(
+    values = c("Poverty rate ≥ 25%" = "stripe"),
+    name = NULL
+  ) +
+  guides(
+    fill = guide_legend(
+      ncol = 1,
+      title.position = "top",
+      order = 1
+    ),
+    pattern = guide_legend(
+      order = 2,
+      override.aes = list(
+        fill = "white",
+        colour = "#555555",
+        linewidth = 0.5,
+        pattern_fill = "#555555",
+        pattern_colour = "#555555",
+        pattern_alpha = 1
+      )
+    )
+  )
+
+vulnerability_plot
+
+
+```
+
+```{r}
+ggsave(
+  "figures/vulnerability_dist_and_vehicle.png",
+  plot = vulnerability_plot,
+  width = 9,
+  height = 9,
+  units = "in",
+  dpi = 400,
+  bg = "white"
+)
+
+```
+
+
+## Spatial Autocorrelation of Explanatory Variables
+```{r}
+moran_vars <- c(
+  "walking_distance_miles",
+  "median_incomeE",
+  "pct_poverty_adj",
+  "pct_no_vehicle",
+  "pct_black",
+  "pct_white",
+  "pct_hispanic",
+  "population_density",
+  "diabetes",
+  "hypertension",
+  "bp_medication",
+  "coronary_heart_disease",
+  "uninsured",
+  "mobility_disability",
+  "lack_transportation"
+)
+
+moran_results <- map_dfr(moran_vars, function(var) {
+
+  valid <- !is.na(dc_analysis[[var]])
+
+  weights <- subset(dc_weights, valid, zero.policy = TRUE)
+
+  result <- moran.test(
+    dc_analysis[[var]][valid],
+    weights,
+    zero.policy = TRUE
+  )
+
+  tibble(
+    variable = var,
+    n_tracts = sum(valid),
+    moran_I = unname(result$estimate[1])
+  )
+})
+
+moran_results %>%
+  arrange(desc(moran_I))
+
+```
+
+
+## Blood Pressure Medication Use
+```{r}
+
+# which variables explain why some adults with BP don't take BP medication?
+
+dc_analysis <- dc_analysis %>%
+  mutate(
+    no_bp_medication = 100 - bp_medication,
+    hypertension_without_medication =
+      hypertension * no_bp_medication / 100
+  )
+
+```
+
+```{r}
+bp_vars <- dc_analysis %>%
+  st_drop_geometry() %>%
+  dplyr::select(
+    bp_medication,
+    hypertension,
+    walking_distance_miles,
+    median_incomeE,
+    pct_poverty_adj,
+    uninsured,
+    pct_no_vehicle,
+    lack_transportation,
+    mobility_disability,
+    population_density,
+    pct_black,
+    pct_white,
+    pct_hispanic
+  )
+
+bp_cor <- cor(
+  bp_vars,
+  use = "pairwise.complete.obs"
+)
+
+round(
+  sort(bp_cor[, "bp_medication"], decreasing = TRUE),
+  3
+)
+
+```
+
+```{r}
+bp_partial <- map_dfr(
+  setdiff(names(bp_vars), c("bp_medication", "hypertension")),
+  function(var) {
+
+    df <- bp_vars %>%
+      dplyr::select(bp_medication, all_of(var), hypertension) %>%
+      drop_na()
+
+    result <- pcor.test(
+      df$bp_medication,
+      df[[var]],
+      df$hypertension
+    )
+
+    tibble(
+      variable = var,
+      original_correlation = bp_cor[var, "bp_medication"],
+      partial_correlation = unname(result$estimate),
+      n_tracts = nrow(df)
+    )
+  }
+)
+
+bp_partial %>%
+  arrange(desc(partial_correlation))
+```
+
+
+
+```{r}
+
+# visualize
+bp_partial_plot <- bp_partial %>%
+  mutate(variable = reorder(variable, partial_correlation)) %>%
+  pivot_longer(
+    cols = c(original_correlation, partial_correlation),
+    names_to = "type",
+    values_to = "correlation"
+  ) %>%
+  ggplot(aes(
+    x = correlation,
+    y = variable,
+    fill = type
+  )) +
+  geom_col(position = "dodge", width = 0.75) +
+  geom_vline(xintercept = 0, color = "grey40") +
+  scale_fill_manual(
+    values = c(
+      "original_correlation" = "#9BB7CC",
+      "partial_correlation" = "#792F49"
+    ),
+    breaks = c("original_correlation", "partial_correlation"),
+    labels = c(
+      "Original correlation",
+      "Controlling for hypertension"
+    ),
+    name = NULL
+  ) +
+  scale_y_discrete(
+    labels = c(
+        "median_incomeE" = "Median Household Income",
+        "pct_white" = "White Population (%)",
+        "walking_distance_miles" = "Walking Distance to Pharmacy",
+        "pct_hispanic" = "Hispanic Population (%)",
+        "population_density" = "Population Density",
+        "pct_black" = "Black Population (%)",
+        "pct_no_vehicle" = "Households Without a Vehicle (%)",
+        "pct_poverty_adj" = "Poverty Rate",
+        "uninsured" = "Uninsured Adults (%)",
+        "mobility_disability" = "Mobility Disability",
+        "lack_transportation" = "Lack of Transportation"
+        )
+    ) +
+  scale_x_continuous(limits = c(-1, 1)) +
+  labs(
+    title = "Correlates of Blood Pressure Medication Use",
+    subtitle = "Before and after controlling for hypertension prevalence",
+    x = "Correlation coefficient",
+    y = NULL
+  ) +
+  theme_minimal(base_family = "Helvetica") +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold", size = 18),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+bp_partial_plot
+
+ggsave(
+  "figures/bp_partial_correlations.png",
+  plot = bp_partial_plot,
+  width = 10,
+  height = 7,
+  dpi = 400,
+  bg = "white"
+)
+
+
+```
+

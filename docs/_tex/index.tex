@@ -1,0 +1,676 @@
+% Options for packages loaded elsewhere
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+%
+\documentclass[
+  letterpaper,
+  DIV=11,
+  numbers=noendperiod]{scrartcl}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+% Make \paragraph and \subparagraph free-standing
+\makeatletter
+\ifx\paragraph\undefined\else
+  \let\oldparagraph\paragraph
+  \renewcommand{\paragraph}{
+    \@ifstar
+      \xxxParagraphStar
+      \xxxParagraphNoStar
+  }
+  \newcommand{\xxxParagraphStar}[1]{\oldparagraph*{#1}\mbox{}}
+  \newcommand{\xxxParagraphNoStar}[1]{\oldparagraph{#1}\mbox{}}
+\fi
+\ifx\subparagraph\undefined\else
+  \let\oldsubparagraph\subparagraph
+  \renewcommand{\subparagraph}{
+    \@ifstar
+      \xxxSubParagraphStar
+      \xxxSubParagraphNoStar
+  }
+  \newcommand{\xxxSubParagraphStar}[1]{\oldsubparagraph*{#1}\mbox{}}
+  \newcommand{\xxxSubParagraphNoStar}[1]{\oldsubparagraph{#1}\mbox{}}
+\fi
+\makeatother
+
+
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+
+
+% definitions for citeproc citations
+\NewDocumentCommand\citeproctext{}{}
+\NewDocumentCommand\citeproc{mm}{%
+  \begingroup\def\citeproctext{#2}\cite{#1}\endgroup}
+\makeatletter
+ % allow citations to break across lines
+ \let\@cite@ofmt\@firstofone
+ % avoid brackets around text for \cite:
+ \def\@biblabel#1{}
+ \def\@cite#1#2{{#1\if@tempswa , #2\fi}}
+\makeatother
+\newlength{\cslhangindent}
+\setlength{\cslhangindent}{1.5em}
+\newlength{\csllabelwidth}
+\setlength{\csllabelwidth}{3em}
+\newenvironment{CSLReferences}[2] % #1 hanging-indent, #2 entry-spacing
+ {\begin{list}{}{%
+  \setlength{\itemindent}{0pt}
+  \setlength{\leftmargin}{0pt}
+  \setlength{\parsep}{0pt}
+  % turn on hanging indent if param 1 is 1
+  \ifodd #1
+   \setlength{\leftmargin}{\cslhangindent}
+   \setlength{\itemindent}{-1\cslhangindent}
+  \fi
+  % set entry spacing
+  \setlength{\itemsep}{#2\baselineskip}}}
+ {\end{list}}
+\usepackage{calc}
+\newcommand{\CSLBlock}[1]{\hfill\break\parbox[t]{\linewidth}{\strut\ignorespaces#1\strut}}
+\newcommand{\CSLLeftMargin}[1]{\parbox[t]{\csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLRightInline}[1]{\parbox[t]{\linewidth - \csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLIndent}[1]{\hspace{\cslhangindent}#1}
+
+
+
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+
+
+ 
+
+
+\KOMAoption{captions}{tableheading}
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\AtBeginDocument{%
+\ifdefined\contentsname
+  \renewcommand*\contentsname{Table of contents}
+\else
+  \newcommand\contentsname{Table of contents}
+\fi
+\ifdefined\listfigurename
+  \renewcommand*\listfigurename{List of Figures}
+\else
+  \newcommand\listfigurename{List of Figures}
+\fi
+\ifdefined\listtablename
+  \renewcommand*\listtablename{List of Tables}
+\else
+  \newcommand\listtablename{List of Tables}
+\fi
+\ifdefined\figurename
+  \renewcommand*\figurename{Figure}
+\else
+  \newcommand\figurename{Figure}
+\fi
+\ifdefined\tablename
+  \renewcommand*\tablename{Table}
+\else
+  \newcommand\tablename{Table}
+\fi
+}
+\@ifpackageloaded{float}{}{\usepackage{float}}
+\floatstyle{ruled}
+\@ifundefined{c@chapter}{\newfloat{codelisting}{h}{lop}}{\newfloat{codelisting}{h}{lop}[chapter]}
+\floatname{codelisting}{Listing}
+\newcommand*\listoflistings{\listof{codelisting}{List of Listings}}
+\makeatother
+\makeatletter
+\makeatother
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\@ifpackageloaded{subcaption}{}{\usepackage{subcaption}}
+\makeatother
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  pdftitle={Pharmacy Accessibility in Washington{,} D.C.},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={Blue},
+  pdfcreator={LaTeX via pandoc}}
+
+
+\title{Pharmacy Accessibility in Washington, D.C.}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{PPOL 6805 / DSAN 6750: GIS for Spatial Data Science}
+\author{Ella Kulicki}
+\date{}
+\begin{document}
+\maketitle
+
+
+\subsection{Introduction}\label{introduction}
+
+Pharmacy deserts exist across D.C. and disproportionately affect
+communities with larger racial and ethnic minority populations, higher
+rates of ambulatory disability, lower median incomes, and higher poverty
+rates (Wittenauer et al. 2024). Barriers to pharmacy access can worsen
+health outcomes and reduce medication adherence (Pallam 2026). This work
+will explore barriers to pharmacy accessibility, why they matter, and
+who they affect most.
+
+My research questions are as follows:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Where are pharmacy accessibility inequities?
+\item
+  What factors explain them?
+\item
+  Do they matter for health?
+\item
+  Are recent closures exacerbating them?
+\item
+  Could a different pharmacy distribution improve accessibility?
+\end{enumerate}
+
+\subsection{Data}\label{data}
+
+The datasets used for this analysis are as follows:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Dataset
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Source
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Format
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Link
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+DC Pharmacy Locations (GeoJSON) & DC Health / Open Data DC & Point &
+\href{https://opendata.dc.gov/datasets/DCGIS::pharmacy-locations}{Dataset} \\
+Ward Boundaries (GeoJSON) & Open Data DC & Polygon / Multipolygon &
+\href{https://catalog.data.gov/dataset/wards-from-2022}{Dataset} \\
+Population-Weighted Census Tract Centers (CSV) & US Census Bureau &
+Point &
+\href{https://www.census.gov/geographies/reference-files/time-series/geo/centers-population.2020.html}{Dataset} \\
+PLACES Health Data, 2025 (CSV) & Centers for Disease Control and
+Prevention & Tabular &
+\href{https://data.cdc.gov/d/cwsq-ngmh}{Dataset} \\
+Pharmacy Locations and Street Network (OSM PBF) & OpenStreetMap, via
+BBBike & Point, Multipolygon, Linestring &
+\href{https://extract.bbbike.org/}{Dataset} \\
+2020 Census Tract Boundaries & US Census Bureau & Polygon / Multipolygon
+&
+\href{https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html}{Dataset} \\
+2024 ACS 5-Year Estimates & US Census Bureau & Tabular &
+\href{https://www.census.gov/programs-surveys/acs}{Dataset} \\
+\end{longtable}
+}
+
+I combined the dataset of all pharmacies registered in D.C. with a list
+of pharmacies that lie outside of D.C. but within a two-mile buffer. The
+nearest pharmacy to residents living on the outer edges of D.C. may be
+outside the district's boundaries so these locations are included in the
+distance calculation. Fifteen pharmacies were excluded from the initial
+list because they are not publicly accessible.
+
+\subsection{Spatial Patterns of Pharmacy
+Accessibility}\label{spatial-patterns-of-pharmacy-accessibility}
+
+To measure pharmacy accessibility, I calculated the walking distance
+between each census tract's population-weighted center to its nearest
+pharmacy. For three census tracts, no public pedestrian routes could be
+established and therefore, their distances were labeled as ``NA''. The
+population-weighted centers of these tracts were located on military
+property and surrounded entirely by private roads.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/pharmacy_accessibility_map.png}}
+
+Public infrastructure varies across D.C. and therefore, accessibility is
+a combination of distance, available transportation. Many of the outer
+census tracts of D.C. are suburban landscapes where most households have
+access to a car. Houses and buildings are spread further apart in these
+areas than they are in downtown D.C. Therefore, longer walking distances
+do not necessarily imply worse accessibility but are rather a reflection
+of the infrastructure. Therefore, I conclude that to measure pharmacy
+accessibility, it is necessary to observe two variables: walking
+distance and possession of a car.
+
+Census tracts that face neither of these barriers (i.e.~short walking
+distances and high percentages of households with a car) are the least
+at-risk of pharmacy inaccessibility. Census tracts that face only one of
+these barriers (i.e.~either long walking distances or low percentages of
+households with cars) may be more limited. The most vulnerable
+populations are those that face both barriers: long walking distances
+and a low percentage of households that have a car. These three groups
+are visualized below (Figure 1). For this analysis, census tracts were
+divided into either below average walking distance or above average
+walking distance. They were similarly divided by percentage of
+households with a car: below average and above average. Therefore,
+measures of proximity and vehicle access are relative to other census
+tracts.
+
+To understand which socioeconomic groups are most likely to belong to
+this vulnerable group, I added a layer that reveals census tracts with a
+poverty level of 25\% or higher. There is substantial overlap in the
+census tracts that have the highest poverty levels and the census tracts
+most vulnerable to pharmacy inaccessibility.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/vulnerability_dist_and_vehicle.png}}
+
+I further explored the spatial clustering of pharmacy inaccessibility by
+calculating a Global Moran's I based on walking distance. The value was
+0.41, indicating moderately strong positive clustering. Census tracts
+tend to neighbor other census tracts with a similar pharmacy proximity
+designation (above average or below average).
+
+To understand the distribution of pharmacies across income levels, I
+conducted 100,000 Monte Carlo simulations placing 110 pharmacies (the
+observed number of pharmacies in D.C.) based only on population density.
+I divided the census tracts into low-, medium-, and high-income
+categories based on median household income. For each Monte Carlo
+simulation, the number of pharmacies placed in each of the income
+categories was recorded. These simulated values are compared to the
+observed value of pharmacies in each category in the following plot.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/pharmacy_income_monte_carlo.png}}
+
+There are far more pharmacies than expected based on population density
+in middle-income census tracts. There are fewer than expected pharmacies
+in low- and high-income census tracts. The unusually low number in
+high-income neighborhoods is likely due to these areas being suburban
+and therefore, residential and commercial properties are much more
+spread out.
+
+In conclusion, pharmacy accessibility in D.C. is spatially clustered and
+there is substantial overlap between groups with long walking distances
+to a pharmacy, low access to vehicles, and high levels of poverty.
+Future pharmacy locations should prioritize these most vulnerable
+communities. Also, pharmacies tend to be placed most commonly in
+middle-income neighborhoods, further emphasizing disparities that exist
+in low-income areas.
+
+Note that this analysis does not take into consideration public
+transportation options. Future research might include that component of
+public infrastructure to supplement this analysis.
+
+\subsection{Health Implications of Pharmacy
+Inaccessibility}\label{health-implications-of-pharmacy-inaccessibility}
+
+In this section, I explore whether proximity to a pharmacy translates
+into better health outcomes or medication use. Given the high prevalence
+of hypertension and its associated risks, I analyzed blood pressure
+medication use. Which factors determine if a person diagnosed with
+hypertension takes medication to treat it?
+
+I developed several regression models to evaluate the associations
+between medication use, geographic pharmacy accessibility, and
+socioeconomic characteristics. To account for spatial dependence, I
+fitted a spatial error model incorporating three explanatory variables:
+hypertension prevalence, walking distance to the nearest pharmacy, and
+lack of transportation.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/bp_coefficient_plot.png}}
+
+After accounting for hypertension prevalence, lack of transportation
+demonstrated a stronger association with blood pressure medication use
+than walking distance to the nearest pharmacy. These findings suggest
+that geographic proximity alone may not be sufficient to determine
+pharmacy accessibility and highlight the importance of transportation
+barriers.
+
+Pharmacies, healthcare administrators, and policymakers should consider
+transportation infrastructure, in addition to other barriers, when
+considering solutions to pharmacy inaccessibility.
+
+\subsection{Recent Pharmacy Chain
+Closures}\label{recent-pharmacy-chain-closures}
+
+Recent nationwide trends in pharmacy closures have affected D.C. To
+explore the implications of these closuresI compiled a list of large
+pharmacy chain closures and examined the socioeconomic and geographic
+characteristics of the affected neighborhoods. Ten CVS and Walgreens
+locations closed between 2024 and 2026 ({``{CVS} {Closing} 270 {Stores}
+{Nationwide}: {List} of {Locations} {Impacted}''} n.d.; Staff 2024;
+Edwards n.d.; {``{CVS} {Pharmacy}''} n.d.; Petworth 2025; Nichole 2026).
+Commonly cited reasons include proximity to other locations, population
+shifts, and store density ({``{CVS} {Closing} 270 {Stores} {Nationwide}:
+{List} of {Locations} {Impacted}''} n.d.; Edwards n.d.).
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\caption{Identified pharmacy closures in Washington, DC,
+2024--2026.}\label{tbl-pharmacy-closures}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Pharmacy
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Address
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Source
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Pharmacy
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Address
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Source
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+CVS & 1117 10th St NW, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS & 1100 4th St SW, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS & 400 Massachusetts Ave NW, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS (Target) & 1515 New York Ave NE, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS (Target) & 4500 Wisconsin Ave NW, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS (Target) & 7828 Georgia Ave NW, Washington, DC &
+\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{Newsweek} \\
+CVS & 3031 14th St NW, Washington, DC &
+\href{https://www.washingtoninformer.com/cvs-columbia-heights-closing/}{The
+Washington Informer} \\
+CVS & 2125 E St NW, Washington, DC &
+\href{https://gwhatchet.com/2025/05/01/e-street-cvs-to-shutter-after-65-years-in-business/}{The
+GW Hatchet} \\
+CVS & 717 14th St NW, Washington, DC &
+\href{https://www.mapquest.com/us/district-of-columbia/cvs-pharmacy-2458810}{MapQuest},
+\href{https://www.popville.com/2025/11/another-cvs-closing-soon/}{PoPville} \\
+Walgreens & 1815 Connecticut Ave NW, Washington, DC &
+\href{https://www.inc.com/amaya-nichole/walgreens-closing-stores-list-of-shuttered-locations-2026/91383263}{Inc.} \\
+\end{longtable}
+
+First, I examined whether the distribution of pharmacy closures was
+consistent with what would be expected based on population density. I
+ran 100,000 Monte Carlo simulations, randomly assigning ten closures
+(the observed number of closures) to census tracts across D.C., weighted
+by population. For each simulation, I calculated the mean population
+density of the census tracts in which closures occurred. The following
+plot reveals that the observed mean population density is relatively
+close to the expected mean.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/closure_density_monte_carlo.png}}
+
+However, comparing mean population densities alone provides limited
+insight into the distribution of closures and the characteristics of the
+communities most affected. To explore this further, I examined three
+additional variables: median household income, poverty rate, and
+percentage of households without a vehicle. For each variable, I
+calculated the mean across census tracts associated with closures in
+each of the 100,000 simulations.
+
+The results are visualized below. The first plot reveals that the
+observed mean median household income is higher than expected based on
+population alone, although it remains within the expected range of
+simulated outcomes. The second plot reveals little difference between
+observed and expected mean poverty rates. Most notably, closures
+occurred in census tracts with an unusually high mean percentage of
+households without a vehicle, exceeding 98.7\% of simulated means.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/closure_socioeconomic_monte_carlo.png}}
+
+These findings suggest that recent pharmacy closures may exacerbate
+existing transportation-related barriers to pharmacy accessibility.
+Given the previously identified association between transportation
+access and blood pressure medication use, closures in these communities
+are particularly concerning.
+
+The list of pharmacy closures used in this analysis is not comprehensive
+and the analysis does not account for newly opened pharmacies. The goal
+of this analysis was to explore how recent closures of large chain
+pharmacies might disproportionately affect different communities across
+D.C.
+
+\subsection{Redistribution: A Possible
+Solution?}\label{redistribution-a-possible-solution}
+
+While brainstorming possible solutions, I wanted to explore whether
+re-distributing D.C.'s pharmacies by population density would improve
+overall pharmacy accessibility. To begin, I calculated the average
+population-weighted straight-line distance from each census tract's
+population-weighted center to the nearest pharmacy. This measurement
+represents the ``average pharmacy accessibility'' across D.C., where
+lower values represent improved accessibility. Straight-line distance is
+used instead of walking distance for simplicity of computation and
+analysis. Population-weighted distances are used so more populated
+tracts contribute more to the average distance calculation.
+
+Then, I ran a Monte Carlo simulation placing 110 pharmacies (the current
+number in D.C.) randomly across D.C. based on population density. For
+each of the 10,000 simulations, I calculated the new ``average pharmacy
+accessibility''. After running all simulations, I plotted the
+distribution of pharmacy accessibility scores and compared the observed
+value to this distribution. The observed value is higher than the
+theoretical mean value if pharmacies were distributed based on
+population density alone (Figure 6). These findings suggest that the
+real weighted average distance to a pharmacy is higher than expected if
+pharmacies were distributed by population density. We may also conclude
+that, if pharmacies were re-distributed by population density alone,
+pharmacy accessibility would likely increase (in other words, the
+weighted average distance to a pharmacy would decrease). It is not
+possible to simply uproot every pharmacy in D.C. and relocate it but
+these findings can help guide future pharmacy placement and urban
+planning decisions.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/pharmacy_redistribution_monte_carlo.png}}
+
+Next, I examined how redistribution would impact neighborhoods
+differently based on median household income. I grouped census tracts
+into low-, middle-, and high-income categories and compared observed
+population-weighted distances to the expected distances under the
+simulated pharmacy distributions. Based on these simulations, low-income
+neighborhoods would experience a 13.8\% improvement in geographic
+pharmacy accessibility, while high-income neighborhoods would experience
+a 5.3\% improvement. Middle-income neighborhoods would experience a
+14.1\% decline in geographic accessibility.
+
+These results are logical compared to the previous analysis of
+distribution across neighborhoods. Middle-income neighborhoods have a
+higher proportion of pharmacies than would be expected based on
+population density so it follows that these neighborhoods would see a
+decline in accessibility while low- and high-income neighborhoods see an
+increase.
+
+\pandocbounded{\includegraphics[keepaspectratio]{figures/pharmacy_redistribution_by_income.png}}
+
+It is important to note that the definition of pharmacy accessibility
+used here is very limited. Pharmacy accessibility relies on many factors
+that are not captured here, such as individual-level transportation
+options, pharmacy hours, affordability, insurance acceptance, or
+medication availability.
+
+\subsection{Conclusion}\label{conclusion}
+
+Pharmacy accessibility in Washington, D.C. varies geographically with
+some neighborhoods experiencing compounding geographic, transportation,
+and socioeconomic barriers. Transportation was identified as an
+important predictor in our analysis. Recent pharmacy chain closures may
+exacerbate existing inequities, particularly in neighborhoods with
+limited vehicle ownership. Simulation results suggest that alternative
+pharmacy distributions could improve geographic accessibility in
+underserved communities. These findings highlight the importance of
+considering both geographic and socioeconomic factors when making
+decisions about future pharmacy openings, closures, and public health
+interventions.
+
+\subsection*{References}\label{references}
+\addcontentsline{toc}{subsection}{References}
+
+\protect\phantomsection\label{refs}
+\begin{CSLReferences}{1}{0}
+\bibitem[\citeproctext]{ref-noauthor_bbbike_nodate}
+{``\href{https://extract.bbbike.org/}{{BBBike} - {Custom}
+{OpenStreetMap} {Extracts}: {Garmin}, {Shapefile}, {PBF} \& {More}}.''}
+n.d. Accessed December 12, 2026.
+
+\bibitem[\citeproctext]{ref-bureau_american_nodate}
+Bureau, US Census. n.d.a.
+{``\href{https://www.census.gov/programs-surveys/acs.html}{American
+{Community} {Survey} ({ACS})}.''} \emph{Census.gov}. Accessed December
+12, 2026.
+
+\bibitem[\citeproctext]{ref-bureau_centers_nodate}
+---------. n.d.b.
+{``\href{https://www.census.gov/geographies/reference-files/time-series/geo/centers-population.html}{Centers
+of {Population}}.''} \emph{Census.gov}. Accessed December 12, 2026.
+
+\bibitem[\citeproctext]{ref-bureau_tigerline_nodate}
+---------. n.d.c.
+{``\href{https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html}{{TIGER}/{Line}
+{Shapefiles}}.''} \emph{Census.gov}. Accessed December 12, 2026.
+
+\bibitem[\citeproctext]{ref-noauthor_cvs_nodate}
+{``\href{https://www.newsweek.com/cvs-closing-270-stores-locations-impacted-2077982}{{CVS}
+{Closing} 270 {Stores} {Nationwide}: {List} of {Locations}
+{Impacted}}.''} n.d. Accessed December 11, 2026.
+
+\bibitem[\citeproctext]{ref-noauthor_cvs_nodate-1}
+{``\href{https://www.mapquest.com/us/district-of-columbia/cvs-pharmacy-2458810}{{CVS}
+{Pharmacy}}.''} n.d. \emph{MapQuest}. Accessed December 11, 2026.
+
+\bibitem[\citeproctext]{ref-noauthor_district_nodate}
+{``\href{http://catalog.data.gov/dataset/wards-from-2022}{District of
+{Columbia} - {Wards} from 2022}.''} n.d. \emph{Data.gov}. Accessed
+December 12, 2026.
+
+\bibitem[\citeproctext]{ref-edwards_e_nodate}
+Edwards, Elijah. n.d.
+{``\href{https://gwhatchet.com/2025/05/01/e-street-cvs-to-shutter-after-65-years-in-business/}{E
+{Street} {CVS} to Shutter After 65 Years in Business}.''} \emph{The GW
+Hatchet}. Accessed December 11, 2026.
+
+\bibitem[\citeproctext]{ref-nichole_walgreens_2026}
+Nichole, Amaya. 2026.
+{``\href{https://www.inc.com/amaya-nichole/walgreens-closing-stores-list-of-shuttered-locations-2026/91383263}{Walgreens
+{Is} {Closing} {Stores}: {Updated} {List} of {Shuttered} {Locations} for
+2026}.''} \emph{Inc}.
+
+\bibitem[\citeproctext]{ref-pallam_rise_2026}
+Pallam, Narayana Swamy. 2026.
+{``\href{https://uniquepubinternational.com/journals/index.php/jddct/article/view/201}{{THE}
+{RISE} {OF} {`{PHARMACY} {DESERTS}'}: {THE} {IMPACT} {OF} {RETAIL}
+{DRUGSTORE} {CLOSURES} {ON} {VULNERABLE} {POPULATIONS} {AND}
+{MEDICATION} {ACCESSIBILITY}}.''} \emph{Journal of Drug Development and
+Clinical Therapeutics}, May, 19--24.
+
+\bibitem[\citeproctext]{ref-petworth_another_2025}
+Petworth, Prince Of. 2025.
+{``\href{https://www.popville.com/2025/11/another-cvs-closing-soon/}{{ANOTHER}
+{CVS} {Closing} {Soon} - {PoPville}}.''}
+
+\bibitem[\citeproctext]{ref-noauthor_pharmacy_nodate}
+{``\href{https://opendata.dc.gov/datasets/DCGIS::pharmacy-locations}{Pharmacy
+{Locations}}.''} n.d. Accessed December 12, 2026.
+
+\bibitem[\citeproctext]{ref-noauthor_places_nodate}
+{``\href{https://data.cdc.gov/500-Cities-Places/PLACES-Local-Data-for-Better-Health-Census-Tract-D/cwsq-ngmh/about_data}{{PLACES}:
+{Local} {Data} for {Better} {Health}, {Census} {Tract} {Data}, 2025
+Release {\textbar} {Data} {\textbar} {Centers} for {Disease} {Control}
+and {Prevention}}.''} n.d. Accessed December 12, 2026.
+
+\bibitem[\citeproctext]{ref-staff_columbia_2024}
+Staff, WI Web. 2024.
+{``\href{https://www.washingtoninformer.com/cvs-columbia-heights-closing/}{Columbia
+{Heights} {CVS} to {Close} {Next} {Month}, {Staff} to {Get} {Similar}
+{Roles} {Elsewhere}}.''} \emph{The Washington Informer}.
+
+\bibitem[\citeproctext]{ref-wittenauer_locations_2024}
+Wittenauer, Rachel, Parth D Shah, Jennifer L Bacci, and Andy Stergachis.
+2024. {``\href{https://doi.org/10.1093/haschl/qxae035}{Locations and
+Characteristics of Pharmacy Deserts in the {United} {States}: A
+Geospatial Study}.''} \emph{Health Affairs Scholar} 2 (4): qxae035.
+
+\end{CSLReferences}
+
+
+
+
+\end{document}

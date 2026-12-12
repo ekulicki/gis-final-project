@@ -1,5 +1,5 @@
 ---
-title: "Redistribution: A Possible Solution"
+title: "Redistribution"
 ---
 
 ```{r}
@@ -16,7 +16,6 @@ knitr::opts_knit$set(root.dir = here::here())
 library(tidyverse)
 library(sf)
 library(spatstat)
-library(mapview)
 
 set.seed(6805)
 
@@ -342,47 +341,8 @@ simulate_accessibility()
 ```
 
 
-```{r}
-
-set.seed(6805)
-
-n_sim <- 1000
-
-system.time({
-  simulated_mean_distances <- replicate(
-    n_sim,
-    simulate_accessibility()
-  )
-})
-
-```
-
 
 ```{r}
-
-summary(simulated_mean_distances)
-
-quantile(
-  simulated_mean_distances,
-  probs = c(0.025, 0.5, 0.975)
-)
-
-observed_mean_distance
-
-```
-
-
-```{r}
-
-100 * mean(
-  simulated_mean_distances < observed_mean_distance
-)
-
-```
-
-
-```{r}
-# monte carlo with n=100,000
 
 set.seed(6805)
 
@@ -516,7 +476,7 @@ ggsave(
 
 ```
 
-# Now, Accessibility per Tract
+# Accessibility per Tract
 
 ```{r}
 
@@ -621,25 +581,6 @@ access_centroids %>%
 ```
 
 About 50% of residents live in a tract that would benefit.
-
-```{r}
-
-redistribution_map_df <- dc_full_df %>%
-  left_join(
-    access_centroids %>%
-      st_drop_geometry() %>%
-      dplyr::select(
-        GEOID,
-        nearest_distance_miles,
-        expected_distance_miles,
-        distance_improvement,
-        pct_improvement,
-        probability_improvement
-      ),
-    by = "GEOID"
-  )
-
-```
 
 
 

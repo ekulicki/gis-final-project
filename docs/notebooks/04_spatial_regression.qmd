@@ -1,7 +1,7 @@
 ---
 title: "Spatial Regression"
 ---
-
+## Data Ingestion
 
 ```{r}
 library(tidyverse)
@@ -9,7 +9,6 @@ library(sf)
 library(spdep)
 library(spatialreg)
 library(car)
-library(broom)
 
 dc_full_df <- st_read("data/processed/dc_full_df.geojson")
 
@@ -20,7 +19,7 @@ dc_analysis <- dc_full_df %>%
 
 ```
 
-
+## Research Question 1: Pharmacy Accessibility
 ```{r}
 ols_income <- lm(
   walking_distance_miles ~ median_incomeE,
@@ -32,7 +31,6 @@ summary(ols_income)
 
 ```
 
-No association between income and walking distance.
 
 ```{r}
 
@@ -278,28 +276,6 @@ sar_impacts
 ```
 
 
-Does geographic location of a neighborhood matter when explaining its access to pharmacies?
-
-OLS regression tried explaining walking distance using four variables:
-- Median household income
-- Population density
-- Percentage of Black residents
-- Percentage of households without a vehicle
-
-Conclusions for research question #1:
-
-- Median household income has little explanatory power for geographic pharmacy accessibility.
-- Higher population density is consistently associated with shorter walking distances.
-- Neighborhoods with larger Black populations tend to have longer walking distances, even after accounting for income, population density, vehicle ownership, and spatial dependence.
-- Neighborhoods with lower vehicle ownership tend to have shorter walking distances, although this relationship weakens after accounting for spatial dependence.
-- Spatial regression improves model fit and substantially reduces residual spatial autocorrelation.
-
-# RESEARCH QUESTION 2
-
-Is geographic pharmacy accessibility associated with blood pressure medication use, after accounting for socioeconomic and demographic characteristics?
-
-Among adults diagnosed with hypertension (HT), which neighborhood characteristics are associated with higher or lower rates of blood pressure medication use?
-
 
 ```{r}
 
@@ -350,7 +326,6 @@ summary(ols_bp_poverty)
 
 ```
 
-HT + distance + poverty predicting BP med use: R-squared went way up (0.81)
 
 ```{r}
 
@@ -364,7 +339,6 @@ summary(ols_bp_insurance)
 
 ```
 
-R-squared: 0.78
 
 ```{r}
 
@@ -378,10 +352,6 @@ summary(ols_bp_transportation)
 
 ```
 
-R-squared: 0.9
-
-Lack of transportation significantly improves model but only when alongside distance and HT.
-After accounting for all these barriers, walking power has very little predictive power. Transportation access and financial factors play a bigger role in someone's ability to access a pharmacy.
 
 ```{r}
 
@@ -400,7 +370,6 @@ car::vif(ols_bp_full)
 
 ```
 
-Lack of transportation has high collinearity with other predictors 
 
 ```{r}
 # Transporation model
@@ -509,7 +478,6 @@ moran_bp_residuals
 
 ```
 
-Our predictors explained much of the variation in medication use, but the errors are still geographically clustered. 
 
 # Spatial Regression
 
@@ -616,11 +584,11 @@ bp_coefficient_plot <- bp_coefficients %>%
     orientation = "y",
     width = 0.15,
     linewidth = 0.9,
-    color = "#792F49"
+    color = "#3E82EA"
   ) +
   geom_point(
     size = 4,
-    color = "#792F49"
+    color = "#3E82EA"
   ) +
   scale_x_continuous(
     limits = c(-15, 15),
@@ -628,7 +596,6 @@ bp_coefficient_plot <- bp_coefficients %>%
     ) +
   labs(
     title = "Predictors of Blood Pressure Medication Use",
-    subtitle = "Simultaneous Autoregressive Error Model with 95% Confidence Intervals",
     x = "Estimated Change in Medication Use (Percentage Points)",
     y = NULL) +
   theme_minimal(base_family = "Helvetica") +
@@ -658,9 +625,3 @@ ggsave(
 
 ```
 
-
-```{r}
-
-
-
-```

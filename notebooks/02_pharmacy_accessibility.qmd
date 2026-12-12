@@ -1,0 +1,702 @@
+---
+title: "Measuring Pharmacy Accessibility"
+---
+
+# Data Ingestion
+
+```{r}
+# loading data and packages
+
+library(tidyverse)
+library(sf)
+library(mapview)
+
+dc_full_df <- st_read("data/processed/dc_base_df.geojson")
+pharmacies_clean <- st_read("data/processed/pharmacies_clean.geojson")
+pop_centers_sf <- st_read("data/processed/pop_centers.geojson")
+wards <- st_read("data/raw/DC_wards_2022.geojson")
+
+```
+
+# Pharmacies Outside of DC
+
+```{r}
+
+# 2 mile buffer
+
+dc_boundary <- wards %>%
+  st_union() %>%
+  st_as_sf()
+
+dc_buffer <- dc_boundary %>%
+  st_transform(26918) %>%
+  st_buffer(dist = 3218.688) %>%
+  st_transform(4326)
+
+
+```
+
+
+```{r}
+osm_path <- "data/raw/dmv_pharmacies.osm.pbf"
+
+# Pharmacies represented as points
+osm_pharmacy_points <- st_read(
+  osm_path,
+  query = "SELECT * FROM points WHERE other_tags LIKE '%\"amenity\"=>\"pharmacy\"%'"
+)
+
+# Pharmacies represented as multipolygons
+osm_pharmacy_polygons <- st_read(
+  osm_path,
+  query = "SELECT * FROM multipolygons WHERE amenity = 'pharmacy'"
+)
+
+
+```
+
+```{r}
+
+osm_pharmacy_polygon_points <- osm_pharmacy_polygons %>%
+  st_transform(26918) %>%
+  st_point_on_surface() %>%
+  st_transform(4326)
+
+# Combine point and polygon-derived pharmacy locations
+osm_pharmacies <- bind_rows(
+  osm_pharmacy_points %>%
+    dplyr::select(name, other_tags) %>%
+    mutate(original_geometry = "point"),
+  osm_pharmacy_polygon_points %>%
+    dplyr::select(name, other_tags) %>%
+    mutate(original_geometry = "polygon")
+)
+
+
+
+```
+
+
+```{r}
+
+
+# Retain pharmacies within two miles of DC but outside its boundaries
+external_pharmacies <- osm_pharmacies %>%
+  st_filter(dc_buffer, .predicate = st_intersects) %>%
+  st_filter(dc_boundary, .predicate = st_disjoint)
+
+dim(external_pharmacies)
+
+
+```
+
+
+```{r}
+
+
+# Community Clinic, Inc. was manually verified as CCIRx Pharmacy.
+
+# The unnamed pharmacy was manually identified as River Rx
+# by comparing its coordinates with Google Maps.
+
+external_pharmacies <- external_pharmacies %>%
+  mutate(
+    name = case_when(
+      name == "Community Clinic, Inc." ~ "CCIRx Pharmacy",
+      is.na(name) ~ "River Rx",
+      TRUE ~ name
+    )
+  )
+
+```
+
+```{r}
+# find any duplicates
+nearby_pharmacies <- st_is_within_distance(
+  st_transform(external_pharmacies, 26918),
+  dist = 50
+)
+
+duplicate_candidates <- external_pharmacies %>%
+  mutate(n_nearby = lengths(nearby_pharmacies) - 1) %>%
+  filter(n_nearby > 0)
+
+duplicate_candidates %>%
+  dplyr::select(name, original_geometry, n_nearby)
+```
+
+```{r}
+
+names(pharmacies_clean)
+names(external_pharmacies)
+
+st_crs(pharmacies_clean) == st_crs(external_pharmacies)
+
+
+```
+
+# Combining Pharmacy Locations
+```{r}
+
+# combine DC (DC records) and external pharmacies (OpenStreetMap)
+
+dc_pharmacies <- pharmacies_clean %>%
+  dplyr::select(name = NAME) %>%
+  mutate(source = "DC Licensing Data")
+
+# Standardize external pharmacy records
+external_pharmacies_clean <- external_pharmacies %>%
+  dplyr::select(name) %>%
+  rename(geometry = `_ogr_geometry_`) %>%
+  mutate(source = "OpenStreetMap")
+
+# Combine all pharmacy locations
+all_pharmacies <- bind_rows(
+  dc_pharmacies,
+  external_pharmacies_clean
+)
+
+# Verify counts
+all_pharmacies %>%
+  st_drop_geometry() %>%
+  count(source)
+
+nrow(all_pharmacies)
+
+```
+
+```{r}
+# check again for duplicates across whole area
+nearby_all <- st_is_within_distance(
+  st_transform(all_pharmacies, 26918),
+  dist = 50
+)
+
+all_duplicate_candidates <- all_pharmacies %>%
+  mutate(n_nearby = lengths(nearby_all) - 1) %>%
+  filter(n_nearby > 0)
+
+all_duplicate_candidates
+
+
+```
+
+Confirmed that the four reported duplicates are all distinct by Google Maps search.
+
+
+```{r}
+# save data
+st_write(
+  all_pharmacies,
+  "data/processed/all_pharmacies.geojson",
+  delete_dsn = TRUE
+)
+
+```
+
+# Pedestrian Street Network
+
+```{r}
+
+library(dodgr)
+
+osm_roads <- st_read(
+  osm_path,
+  query = "SELECT * FROM lines WHERE highway IS NOT NULL"
+)
+
+
+```
+
+```{r}
+
+# pedestrian access restrictions
+
+osm_roads <- osm_roads %>%
+  mutate(
+    foot = str_match(other_tags, '"foot"=>"([^"]+)"')[, 2],
+    access = str_match(other_tags, '"access"=>"([^"]+)"')[, 2]
+  )
+
+
+
+```
+
+```{r}
+pedestrian_roads <- osm_roads %>%
+  filter(
+    !highway %in% c(
+      "motorway", "motorway_link", "construction",
+      "proposed", "no", "busway", "services"
+    )
+  ) %>%
+  filter(
+    case_when(
+      foot %in% c("yes", "designated", "permissive") ~ TRUE,
+      foot %in% c("no", "private", "permit", "use_sidepath") ~ FALSE,
+      access %in% c(
+        "private", "no", "permit", "military",
+        "delivery", "emergency", "hov"
+      ) ~ FALSE,
+      TRUE ~ TRUE
+    )
+  )
+
+dim(pedestrian_roads)
+table(pedestrian_roads$highway)
+
+```
+
+```{r}
+pedestrian_graph <- weight_streetnet(
+  pedestrian_roads,
+  wt_profile = "foot",
+  type_col = "highway",
+  id_col = "osm_id"
+)
+```
+
+
+
+
+```{r}
+pedestrian_graph <- pedestrian_graph %>%
+  mutate(d_weighted = d)
+
+pedestrian_graph %>%
+  count(component, sort = TRUE) %>%
+  mutate(pct_edges = 100 * n / nrow(pedestrian_graph)) %>%
+  head(10)
+
+# Total number of connected components
+n_distinct(pedestrian_graph$component)
+
+
+```
+
+# Matching Locations to Network Vertices
+
+```{r}
+network_vertices <- dodgr_vertices(pedestrian_graph)
+
+
+```
+
+
+```{r}
+
+
+network_vertices_sf <- network_vertices %>%
+  st_as_sf(coords = c("x", "y"), crs = 4326) %>%
+  st_transform(26918)
+
+centroid_matches <- st_nearest_feature(
+  st_transform(pop_centers_sf, 26918),
+  network_vertices_sf
+)
+
+# Match pharmacies
+pharmacy_matches <- st_nearest_feature(
+  st_transform(all_pharmacies, 26918),
+  network_vertices_sf
+)
+```
+
+
+```{r}
+
+pop_centers_sf <- pop_centers_sf %>%
+  mutate(
+    vertex_id = network_vertices$id[centroid_matches],
+    component = network_vertices$component[centroid_matches]
+  )
+
+all_pharmacies <- all_pharmacies %>%
+  mutate(
+    vertex_id = network_vertices$id[pharmacy_matches],
+    component = network_vertices$component[pharmacy_matches]
+  )
+
+```
+
+
+```{r}
+
+table(pop_centers_sf$component)
+table(all_pharmacies$component)
+
+```
+
+
+```{r}
+# snapping distances
+
+pop_centers_sf$snap_distance_m <- as.numeric(
+  st_distance(
+    st_transform(pop_centers_sf, 26918),
+    network_vertices_sf[centroid_matches, ],
+    by_element = TRUE
+  )
+)
+
+# Calculate pharmacy snapping distances in meters
+all_pharmacies$snap_distance_m <- as.numeric(
+  st_distance(
+    st_transform(all_pharmacies, 26918),
+    network_vertices_sf[pharmacy_matches, ],
+    by_element = TRUE
+  )
+)
+
+summary(pop_centers_sf$snap_distance_m)
+summary(all_pharmacies$snap_distance_m)
+
+
+```
+
+
+```{r}
+
+disconnected_centroids <- pop_centers_sf %>%
+  filter(component != 1)
+
+disconnected_centroids %>%
+  st_drop_geometry() %>%
+  dplyr::select(GEOID, POPULATION, component, snap_distance_m)
+
+```
+
+
+
+# Investigating Disconnected Census Tracts
+
+```{r}
+
+main_vertices_sf <- network_vertices_sf %>%
+  filter(component == 1)
+
+main_matches <- st_nearest_feature(
+  st_transform(disconnected_centroids, 26918),
+  main_vertices_sf
+)
+
+disconnected_centroids <- disconnected_centroids %>%
+  mutate(
+    new_vertex_id = main_vertices_sf$id[main_matches],
+    new_snap_distance_m = as.numeric(
+      st_distance(
+        st_transform(disconnected_centroids, 26918),
+        main_vertices_sf[main_matches, ],
+        by_element = TRUE
+      )
+    ),
+    additional_distance_m = new_snap_distance_m - snap_distance_m
+  )
+
+disconnected_centroids %>%
+  st_drop_geometry() %>%
+  dplyr::select(GEOID, snap_distance_m, new_snap_distance_m,
+         additional_distance_m)
+
+
+```
+
+
+
+
+
+```{r}
+
+# Identify the centroid with the largest proposed snapping distance
+largest_snap <- disconnected_centroids %>%
+  filter(GEOID == "11001007301")
+
+# Create a 1 km buffer around the centroid
+local_buffer <- largest_snap %>%
+  st_transform(26918) %>%
+  st_buffer(1000) %>%
+  st_transform(4326)
+
+# Extract nearby roads before pedestrian filtering
+local_roads <- osm_roads %>%
+  st_filter(local_buffer)
+
+```
+
+
+The centroid is 629 meters away from the nearest vertex because it's surrounded by private roads. Walking distance is assigned "NA".
+
+
+```{r}
+# check access for the other 2
+
+disconnected_buffers <- disconnected_centroids %>%
+  st_transform(26918) %>%
+  st_buffer(500) %>%
+  st_transform(4326)
+
+# Extract nearby roads before pedestrian filtering
+disconnected_roads <- osm_roads %>%
+  st_filter(disconnected_buffers)
+
+
+```
+
+
+
+Also marking these other two as inaccessible to the public (walking distance = "NA") because they are entirely surrounded by private roads.
+
+```{r}
+
+routing_centroids <- pop_centers_sf %>%
+  filter(component == 1)
+
+routing_pharmacies <- all_pharmacies %>%
+  filter(component == 1)
+
+nrow(routing_centroids)
+nrow(routing_pharmacies)
+
+main_graph <- pedestrian_graph %>%
+  filter(component == 1)
+
+```
+
+# Calculating Walking Distance
+
+```{r}
+
+# shortest network distances from each centroid to every pharmacy
+
+distance_matrix <- dodgr_dists(
+  main_graph,
+  from = as.character(routing_centroids$vertex_id),
+  to = as.character(routing_pharmacies$vertex_id)
+)
+
+dim(distance_matrix)
+
+```
+
+
+```{r}
+
+
+# Check for missing or unreachable distances
+sum(is.na(distance_matrix))
+sum(is.infinite(distance_matrix))
+
+# Summarize distances
+summary(as.vector(distance_matrix))
+
+```
+
+```{r}
+
+# adding straight-line distances to connect to pedestrian network
+stopifnot(
+  identical(rownames(distance_matrix),
+            as.character(routing_centroids$vertex_id)),
+  identical(colnames(distance_matrix),
+            as.character(routing_pharmacies$vertex_id))
+)
+
+# Add centroid snapping distances to each row
+adjusted_distance_matrix <- sweep(
+  distance_matrix,
+  MARGIN = 1,
+  STATS = routing_centroids$snap_distance_m,
+  FUN = "+"
+)
+
+# Add pharmacy snapping distances to each column
+adjusted_distance_matrix <- sweep(
+  adjusted_distance_matrix,
+  MARGIN = 2,
+  STATS = routing_pharmacies$snap_distance_m,
+  FUN = "+"
+)
+
+
+```
+
+```{r}
+
+# find the shortest distance for each row (centroid)
+nearest_pharmacy_idx <- apply(
+  adjusted_distance_matrix,
+  1,
+  which.min
+)
+
+pharmacy_accessibility <- routing_centroids %>%
+  st_drop_geometry() %>%
+  transmute(
+    GEOID,
+    nearest_pharmacy = routing_pharmacies$name[nearest_pharmacy_idx],
+    pharmacy_source = routing_pharmacies$source[nearest_pharmacy_idx],
+    walking_distance_m = apply(adjusted_distance_matrix, 1, min),
+    walking_distance_miles = walking_distance_m / 1609.344
+  )
+
+```
+
+```{r}
+
+summary(pharmacy_accessibility$walking_distance_miles)
+
+```
+
+```{r}
+
+pharmacy_accessibility %>%
+  summarise(
+    total_tracts = n(),
+    over_half_mile = sum(walking_distance_miles > 0.5),
+    pct_over_half_mile = mean(walking_distance_miles > 0.5) * 100,
+    over_one_mile = sum(walking_distance_miles > 1),
+    pct_over_one_mile = mean(walking_distance_miles > 1) * 100
+  )
+
+```
+
+```{r}
+
+pharmacy_accessibility %>%
+  count(pharmacy_source)
+
+# 4 of 203 tracts have an external pharmacy as their closest pharmacy
+
+```
+
+```{r}
+
+dc_full_df <- dc_full_df %>%
+  dplyr::select(-any_of(c(
+    "nearest_pharmacy",
+    "pharmacy_source",
+    "walking_distance_m",
+    "walking_distance_miles"
+  ))) %>%
+  left_join(pharmacy_accessibility, by = "GEOID")
+
+dim(dc_full_df)
+
+sum(is.na(dc_full_df$walking_distance_miles))
+
+
+```
+
+# Visualizing Pharmacy Accessibility
+```{r}
+#| eval: false
+
+# map for exploring
+mapview(
+  dc_full_df,
+  zcol = "walking_distance_miles",
+  col.regions = hcl.colors(100, "YlOrRd", rev = TRUE),
+  alpha.regions = 0.7,
+  layer.name = "Walking Distance (Miles)"
+) +
+  mapview(
+    all_pharmacies,
+    col.regions = "blue",
+    cex = 2,
+    layer.name = "Pharmacies"
+  )
+
+
+```
+
+
+
+```{r}
+# map for visualizing (poster and paper)
+
+accessibility_plot <- ggplot() +
+  geom_sf(
+    data = dc_buffer,
+    fill = "#a9a8a8",
+    color = "#888787",
+    linewidth = 0.3
+    ) +
+  geom_sf(
+    data = dc_full_df,
+    aes(fill = walking_distance_miles),
+    color = "white",
+    linewidth = 0.2
+  ) +
+  geom_sf(
+    data = all_pharmacies,
+    aes(shape = "Pharmacy location"),
+    fill = "white",
+    color = "#222222",
+    size = 1.8,
+    stroke = 0.2,
+    alpha = 1
+  ) +
+  scale_fill_viridis_c(
+    option = "viridis",
+    direction = 1,
+    na.value = "grey75",
+    name = "Walking distance (miles)",
+    breaks = c(0.25, 0.50, 0.75, 1.00, 1.25)
+    ) +
+  scale_shape_manual(
+    name = NULL,
+    values = c("Pharmacy location" = 21)
+  ) +
+  guides(
+    fill = guide_colorbar(order = 1),
+    shape = guide_legend(
+      order = 2,
+      override.aes = list(size = 3)
+    )
+  ) +
+  labs(
+    title = "Walking Distance to Nearest Pharmacy"
+  ) +
+  theme_void() +
+  theme(
+    text = element_text(family = "Helvetica"),
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 11),
+    plot.caption = element_text(size = 8, color = "grey40"),
+    legend.position = "right",
+    plot.margin = margin(15, 15, 15, 15),
+    plot.background = element_rect(fill = "transparent", color = NA),
+    panel.background = element_rect(fill = "transparent", color = NA),
+    legend.background = element_rect(fill = "transparent", color = NA),
+    legend.key = element_rect(fill = "transparent", color = NA)
+  )
+
+accessibility_plot
+
+ggsave(
+  "figures/pharmacy_accessibility_map.png",
+  plot = accessibility_plot,
+  width = 9,
+  height = 9,
+  dpi = 400,
+  bg = "transparent"
+)
+```
+
+
+
+# Exporting Processed Data
+```{r}
+
+write_csv(
+  pharmacy_accessibility,
+  "data/processed/pharmacy_accessibility.csv"
+)
+
+st_write(
+  dc_full_df,
+  "data/processed/dc_full_df.geojson",
+  delete_dsn = TRUE
+)
+
+```

@@ -219,11 +219,13 @@
     <h2 id="toc-title">Table of contents</h2>
    
   <ul>
-  <li><a href="#ols-residuals" id="toc-ols-residuals" class="nav-link active" data-scroll-target="#ols-residuals">OLS Residuals</a></li>
+  <li><a href="#data-ingestion" id="toc-data-ingestion" class="nav-link active" data-scroll-target="#data-ingestion">Data Ingestion</a></li>
+  <li><a href="#research-question-1-pharmacy-accessibility" id="toc-research-question-1-pharmacy-accessibility" class="nav-link" data-scroll-target="#research-question-1-pharmacy-accessibility">Research Question 1: Pharmacy Accessibility</a></li>
+  <li><a href="#ols-residuals" id="toc-ols-residuals" class="nav-link" data-scroll-target="#ols-residuals">OLS Residuals</a></li>
   <li><a href="#spatial-regression" id="toc-spatial-regression" class="nav-link" data-scroll-target="#spatial-regression">Spatial Regression</a></li>
-  <li><a href="#morans-i-of-spatial-regression-residuals" id="toc-morans-i-of-spatial-regression-residuals" class="nav-link" data-scroll-target="#morans-i-of-spatial-regression-residuals">Moran’s I of spatial regression residuals</a></li>
-  <li><a href="#research-question-2" id="toc-research-question-2" class="nav-link" data-scroll-target="#research-question-2">RESEARCH QUESTION 2</a>
+  <li><a href="#morans-i-of-spatial-regression-residuals" id="toc-morans-i-of-spatial-regression-residuals" class="nav-link" data-scroll-target="#morans-i-of-spatial-regression-residuals">Moran’s I of spatial regression residuals</a>
   <ul class="collapse">
+  <li><a href="#research-question-2-blood-pressure-medication-use" id="toc-research-question-2-blood-pressure-medication-use" class="nav-link" data-scroll-target="#research-question-2-blood-pressure-medication-use">Research Question 2: Blood Pressure Medication Use</a></li>
   <li><a href="#spatial-autocorrelation" id="toc-spatial-autocorrelation" class="nav-link" data-scroll-target="#spatial-autocorrelation">Spatial Autocorrelation</a></li>
   </ul></li>
   <li><a href="#spatial-regression-1" id="toc-spatial-regression-1" class="nav-link" data-scroll-target="#spatial-regression-1">Spatial Regression</a></li>
@@ -234,7 +236,9 @@
 </div>
 <main class="content quarto-banner-title-block" id="quarto-document-content" tabindex="-1">      
 
-       <div class="cell-container"><div class="cell-decorator"><pre>In [1]:</pre></div><div class="cell">
+       <section id="data-ingestion" class="level2">
+<h2 class="anchored" data-anchor-id="data-ingestion">Data Ingestion</h2>
+<div class="cell-container"><div class="cell-decorator"><pre>In [1]:</pre></div><div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>Warning: package 'ggplot2' was built under R version 4.4.3</code></pre>
@@ -308,9 +312,7 @@ The following object is masked from 'package:purrr':
 
     some</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(broom)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>dc_full_df <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/processed/dc_full_df.geojson"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dc_full_df <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"data/processed/dc_full_df.geojson"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Reading layer `dc_full_df' from data source 
   `/Users/ellakulicki/Documents/DSAN/dsan-GIS/gis-final-project-1/data/processed/dc_full_df.geojson' 
@@ -325,6 +327,9 @@ Geodetic CRS:  WGS 84</code></pre>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(walking_distance_miles)) <span class="sc">%&gt;%</span></span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">26918</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div></div>
+</section>
+<section id="research-question-1-pharmacy-accessibility" class="level2">
+<h2 class="anchored" data-anchor-id="research-question-1-pharmacy-accessibility">Research Question 1: Pharmacy Accessibility</h2>
 <div class="cell-container"><div class="cell-decorator"><pre>In [2]:</pre></div><div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>ols_income <span class="ot">&lt;-</span> <span class="fu">lm</span>(</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  walking_distance_miles <span class="sc">~</span> median_incomeE,</span>
@@ -339,19 +344,19 @@ lm(formula = walking_distance_miles ~ median_incomeE, data = dc_analysis)
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--0.44241 -0.21138 -0.04975  0.15177  0.88276 
+-0.43197 -0.21322 -0.05569  0.16514  0.88204 
 
 Coefficients:
                  Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)     5.418e-01  4.757e-02  11.388   &lt;2e-16 ***
-median_incomeE -3.771e-07  3.529e-07  -1.069    0.287    
+(Intercept)     5.193e-01  4.671e-02   11.12   &lt;2e-16 ***
+median_incomeE -2.843e-07  3.465e-07   -0.82    0.413    
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 0.2771 on 192 degrees of freedom
+Residual standard error: 0.2721 on 192 degrees of freedom
   (9 observations deleted due to missingness)
-Multiple R-squared:  0.005912,  Adjusted R-squared:  0.0007347 
-F-statistic: 1.142 on 1 and 192 DF,  p-value: 0.2866</code></pre>
+Multiple R-squared:  0.003494,  Adjusted R-squared:  -0.001697 
+F-statistic: 0.6731 on 1 and 192 DF,  p-value: 0.413</code></pre>
 </div>
 </div></div>
 <p>No association between income and walking distance.</p>
@@ -378,22 +383,23 @@ lm(formula = walking_distance_miles ~ income_10k + density_1k,
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--0.51027 -0.16281 -0.03627  0.13660  0.73041 
+-0.50098 -0.16303 -0.03126  0.12741  0.73119 
 
 Coefficients:
              Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)  0.721934   0.048936  14.753  &lt; 2e-16 ***
-income_10k  -0.003794   0.003131  -1.212    0.227    
-density_1k  -0.022759   0.003128  -7.275  8.7e-12 ***
+(Intercept)  0.697673   0.047938  14.554  &lt; 2e-16 ***
+income_10k  -0.002865   0.003067  -0.934    0.351    
+density_1k  -0.022534   0.003064  -7.353 5.53e-12 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 0.2459 on 191 degrees of freedom
+Residual standard error: 0.2409 on 191 degrees of freedom
   (9 observations deleted due to missingness)
-Multiple R-squared:  0.2216,    Adjusted R-squared:  0.2135 
-F-statistic: 27.19 on 2 and 191 DF,  p-value: 4.061e-11</code></pre>
+Multiple R-squared:  0.2234,    Adjusted R-squared:  0.2152 
+F-statistic: 27.47 on 2 and 191 DF,  p-value: 3.28e-11</code></pre>
 </div>
 </div></div>
+</section>
 <section id="ols-residuals" class="level1">
 <h1>OLS Residuals</h1>
 <div class="cell-container"><div class="cell-decorator"><pre>In [4]:</pre></div><div class="cell">
@@ -458,21 +464,21 @@ lm(formula = walking_distance_miles ~ income_10k + density_1k +
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--0.51048 -0.15282 -0.02193  0.12977  0.72956 
+-0.49655 -0.14945 -0.02494  0.12932  0.72903 
 
 Coefficients:
                  Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)     0.5425894  0.1255728   4.321 2.51e-05 ***
-income_10k      0.0036991  0.0051723   0.715  0.47539    
-density_1k     -0.0118841  0.0033499  -3.548  0.00049 ***
-pct_black       0.0034450  0.0008086   4.260 3.22e-05 ***
-pct_no_vehicle -0.0039311  0.0013697  -2.870  0.00457 ** 
+(Intercept)     0.5550630  0.1227616   4.521 1.08e-05 ***
+income_10k      0.0032770  0.0050565   0.648 0.517722    
+density_1k     -0.0116456  0.0032749  -3.556 0.000476 ***
+pct_black       0.0032191  0.0007905   4.072 6.84e-05 ***
+pct_no_vehicle -0.0042534  0.0013390  -3.177 0.001741 ** 
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 0.2239 on 189 degrees of freedom
-Multiple R-squared:  0.3611,    Adjusted R-squared:  0.3476 
-F-statistic: 26.71 on 4 and 189 DF,  p-value: &lt; 2.2e-16</code></pre>
+Residual standard error: 0.2189 on 189 degrees of freedom
+Multiple R-squared:  0.3652,    Adjusted R-squared:  0.3517 
+F-statistic: 27.18 on 4 and 189 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>car<span class="sc">::</span><span class="fu">vif</span>(ols_full)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -501,11 +507,11 @@ model: lm(formula = walking_distance_miles ~ income_10k + density_1k +
 pct_black + pct_no_vehicle, data = dc_regression, na.action = na.fail)
 weights: reg_weights
 
-Moran I statistic standard deviate = 3.7051, p-value = 0.0001057
+Moran I statistic standard deviate = 3.4241, p-value = 0.0003084
 alternative hypothesis: greater
 sample estimates:
 Observed Moran I      Expectation         Variance 
-     0.143894305     -0.014974171      0.001838568 </code></pre>
+     0.131845541     -0.014974171      0.001838568 </code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [7]:</pre></div><div class="cell">
@@ -592,7 +598,7 @@ Observed Moran I      Expectation         Variance
 <td style="text-align: right;">9011.757</td>
 <td style="text-align: right;">143000</td>
 <td style="text-align: right;">1.155744</td>
-<td style="text-align: right;">0.7295567</td>
+<td style="text-align: right;">0.7290335</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">11001001500</td>
@@ -601,7 +607,7 @@ Observed Moran I      Expectation         Variance
 <td style="text-align: right;">1196.871</td>
 <td style="text-align: right;">250001</td>
 <td style="text-align: right;">1.330265</td>
-<td style="text-align: right;">0.6990994</td>
+<td style="text-align: right;">0.6997527</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">11001007709</td>
@@ -610,25 +616,7 @@ Observed Moran I      Expectation         Variance
 <td style="text-align: right;">2440.666</td>
 <td style="text-align: right;">37929</td>
 <td style="text-align: right;">1.277825</td>
-<td style="text-align: right;">0.6415993</td>
-</tr>
-<tr class="even">
-<td style="text-align: left;">11001007806</td>
-<td style="text-align: right;">2325</td>
-<td style="text-align: right;">0.671434</td>
-<td style="text-align: right;">3462.738</td>
-<td style="text-align: right;">54207</td>
-<td style="text-align: right;">1.209524</td>
-<td style="text-align: right;">0.5704899</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;">11001009601</td>
-<td style="text-align: right;">2288</td>
-<td style="text-align: right;">1.905262</td>
-<td style="text-align: right;">1200.885</td>
-<td style="text-align: right;">40987</td>
-<td style="text-align: right;">1.240370</td>
-<td style="text-align: right;">0.5458599</td>
+<td style="text-align: right;">0.6682968</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">11001009700</td>
@@ -636,8 +624,8 @@ Observed Moran I      Expectation         Variance
 <td style="text-align: right;">0.403051</td>
 <td style="text-align: right;">8031.242</td>
 <td style="text-align: right;">54044</td>
-<td style="text-align: right;">1.205375</td>
-<td style="text-align: right;">0.5136444</td>
+<td style="text-align: right;">1.200970</td>
+<td style="text-align: right;">0.5285072</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">11001009510</td>
@@ -646,34 +634,52 @@ Observed Moran I      Expectation         Variance
 <td style="text-align: right;">5832.373</td>
 <td style="text-align: right;">68816</td>
 <td style="text-align: right;">1.077685</td>
-<td style="text-align: right;">0.5103638</td>
+<td style="text-align: right;">0.5186648</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;">11001007806</td>
+<td style="text-align: right;">2325</td>
+<td style="text-align: right;">0.671434</td>
+<td style="text-align: right;">3462.738</td>
+<td style="text-align: right;">54207</td>
+<td style="text-align: right;">1.069207</td>
+<td style="text-align: right;">0.4547540</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">11001002202</td>
 <td style="text-align: right;">3169</td>
 <td style="text-align: right;">0.698895</td>
 <td style="text-align: right;">4534.301</td>
 <td style="text-align: right;">93417</td>
-<td style="text-align: right;">1.019671</td>
-<td style="text-align: right;">0.4246772</td>
+<td style="text-align: right;">1.009168</td>
+<td style="text-align: right;">0.4274696</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">11001007809</td>
 <td style="text-align: right;">2717</td>
 <td style="text-align: right;">0.535254</td>
 <td style="text-align: right;">5076.095</td>
 <td style="text-align: right;">88425</td>
-<td style="text-align: right;">1.099282</td>
-<td style="text-align: right;">0.4222297</td>
+<td style="text-align: right;">1.084900</td>
+<td style="text-align: right;">0.4231613</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">11001000903</td>
 <td style="text-align: right;">3578</td>
 <td style="text-align: right;">0.928101</td>
 <td style="text-align: right;">3855.184</td>
 <td style="text-align: right;">250001</td>
 <td style="text-align: right;">1.014273</td>
-<td style="text-align: right;">0.4101042</td>
+<td style="text-align: right;">0.4096758</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">11001000804</td>
+<td style="text-align: right;">3827</td>
+<td style="text-align: right;">2.566768</td>
+<td style="text-align: right;">1490.980</td>
+<td style="text-align: right;">250001</td>
+<td style="text-align: right;">1.022627</td>
+<td style="text-align: right;">0.4080582</td>
 </tr>
 </tbody>
 </table>
@@ -693,11 +699,11 @@ Observed Moran I      Expectation         Variance
 data:  dc_regression$walking_distance_miles  
 weights: reg_weights    
 
-Moran I statistic standard deviate = 10.12, p-value &lt; 2.2e-16
+Moran I statistic standard deviate = 10.013, p-value &lt; 2.2e-16
 alternative hypothesis: greater
 sample estimates:
 Moran I statistic       Expectation          Variance 
-      0.438489902      -0.005181347       0.001921894 </code></pre>
+      0.433895585      -0.005181347       0.001922816 </code></pre>
 </div>
 </div></div>
 </section>
@@ -720,29 +726,29 @@ lagsarlm(formula = formula(ols_full), data = dc_regression, listw = reg_weights,
 
 Residuals:
       Min        1Q    Median        3Q       Max 
--0.540257 -0.140138 -0.015041  0.130469  0.707849 
+-0.530497 -0.136797 -0.018678  0.121575  0.707748 
 
 Type: lag 
 Coefficients: (asymptotic standard errors) 
-                  Estimate  Std. Error z value Pr(&gt;|z|)
-(Intercept)     0.28809329  0.12959684  2.2230 0.026216
-income_10k      0.00530080  0.00484739  1.0935 0.274159
-density_1k     -0.00899884  0.00317189 -2.8371 0.004553
-pct_black       0.00249623  0.00079039  3.1582 0.001587
-pct_no_vehicle -0.00209614  0.00132972 -1.5764 0.114939
+                 Estimate Std. Error z value Pr(&gt;|z|)
+(Intercept)     0.3129459  0.1279876  2.4451 0.014480
+income_10k      0.0046397  0.0047586  0.9750 0.329555
+density_1k     -0.0089242  0.0031138 -2.8660 0.004157
+pct_black       0.0023302  0.0007719  3.0187 0.002538
+pct_no_vehicle -0.0024572  0.0013119 -1.8730 0.061074
 
-Rho: 0.37499, LR test value: 15.426, p-value: 8.5815e-05
-Asymptotic standard error: 0.08773
-    z-value: 4.2744, p-value: 1.9166e-05
-Wald statistic: 18.27, p-value: 1.9166e-05
+Rho: 0.36435, LR test value: 14.361, p-value: 0.00015087
+Asymptotic standard error: 0.088131
+    z-value: 4.1341, p-value: 3.5629e-05
+Wald statistic: 17.091, p-value: 3.5629e-05
 
-Log likelihood: 25.28724 for lag model
-ML residual variance (sigma squared): 0.043829, (sigma: 0.20935)
+Log likelihood: 29.14743 for lag model
+ML residual variance (sigma squared): 0.042192, (sigma: 0.20541)
 Number of observations: 194 
 Number of parameters estimated: 7 
-AIC: -36.574, (AIC for lm: -23.149)
+AIC: -44.295, (AIC for lm: -31.934)
 LM test for residual autocorrelation
-test value: 0.78664, p-value: 0.37512</code></pre>
+test value: 1.1596, p-value: 0.28154</code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [11]:</pre></div><div class="cell">
@@ -761,27 +767,27 @@ Call:errorsarlm(formula = formula(ols_full), data = dc_regression,
 
 Residuals:
       Min        1Q    Median        3Q       Max 
--0.531952 -0.143753 -0.023529  0.127420  0.738665 
+-0.519206 -0.143164 -0.021045  0.121117  0.735491 
 
 Type: error 
 Coefficients: (asymptotic standard errors) 
                   Estimate  Std. Error z value  Pr(&gt;|z|)
-(Intercept)     0.49706543  0.13080728  3.8000 0.0001447
-income_10k      0.00397480  0.00512433  0.7757 0.4379433
-density_1k     -0.00997554  0.00341151 -2.9241 0.0034548
-pct_black       0.00340871  0.00091263  3.7350 0.0001877
-pct_no_vehicle -0.00310101  0.00149440 -2.0751 0.0379785
+(Intercept)     0.52281643  0.12787989  4.0883 4.345e-05
+income_10k      0.00311955  0.00502668  0.6206 0.5348634
+density_1k     -0.00998863  0.00334152 -2.9892 0.0027967
+pct_black       0.00312898  0.00088652  3.5295 0.0004164
+pct_no_vehicle -0.00354017  0.00145724 -2.4294 0.0151253
 
-Lambda: 0.35042, LR test value: 10.263, p-value: 0.0013574
-Asymptotic standard error: 0.095742
-    z-value: 3.66, p-value: 0.00025221
-Wald statistic: 13.396, p-value: 0.00025221
+Lambda: 0.33104, LR test value: 8.8391, p-value: 0.0029485
+Asymptotic standard error: 0.097209
+    z-value: 3.4055, p-value: 0.00066053
+Wald statistic: 11.597, p-value: 0.00066053
 
-Log likelihood: 22.7058 for error model
-ML residual variance (sigma squared): 0.045188, (sigma: 0.21257)
+Log likelihood: 26.3863 for error model
+ML residual variance (sigma squared): 0.04363, (sigma: 0.20888)
 Number of observations: 194 
 Number of parameters estimated: 7 
-AIC: -31.412, (AIC for lm: -23.149)</code></pre>
+AIC: -38.773, (AIC for lm: -31.934)</code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [12]:</pre></div><div class="cell">
@@ -800,17 +806,17 @@ AIC: -31.412, (AIC for lm: -23.149)</code></pre>
 <tr class="odd">
 <td style="text-align: left;">ols_full</td>
 <td style="text-align: right;">6</td>
-<td style="text-align: right;">-23.14882</td>
+<td style="text-align: right;">-31.93353</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">sar_model</td>
 <td style="text-align: right;">7</td>
-<td style="text-align: right;">-36.57449</td>
+<td style="text-align: right;">-44.29487</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">sem_model</td>
 <td style="text-align: right;">7</td>
-<td style="text-align: right;">-31.41160</td>
+<td style="text-align: right;">-38.77260</td>
 </tr>
 </tbody>
 </table>
@@ -841,11 +847,11 @@ AIC: -31.412, (AIC for lm: -23.149)</code></pre>
 data:  residuals(sar_model)  
 weights: reg_weights    
 
-Moran I statistic standard deviate = -0.23202, p-value = 0.5917
+Moran I statistic standard deviate = -0.31515, p-value = 0.6237
 alternative hypothesis: greater
 sample estimates:
 Moran I statistic       Expectation          Variance 
-     -0.015337016      -0.005181347       0.001915861 </code></pre>
+     -0.018975072      -0.005181347       0.001915764 </code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>moran_sem</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -855,11 +861,11 @@ Moran I statistic       Expectation          Variance
 data:  residuals(sem_model)  
 weights: reg_weights    
 
-Moran I statistic standard deviate = 0.16102, p-value = 0.436
+Moran I statistic standard deviate = 0.15257, p-value = 0.4394
 alternative hypothesis: greater
 sample estimates:
 Moran I statistic       Expectation          Variance 
-      0.001865441      -0.005181347       0.001915348 </code></pre>
+      0.001495602      -0.005181347       0.001915210 </code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [14]:</pre></div><div class="cell">
@@ -891,18 +897,18 @@ Moran I statistic       Expectation          Variance
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">OLS</td>
-<td style="text-align: right;">0.1438943</td>
-<td style="text-align: right;">-23.14882</td>
+<td style="text-align: right;">0.1318455</td>
+<td style="text-align: right;">-31.93353</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">SAR</td>
-<td style="text-align: right;">-0.0153370</td>
-<td style="text-align: right;">-36.57449</td>
+<td style="text-align: right;">-0.0189751</td>
+<td style="text-align: right;">-44.29487</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">SEM</td>
-<td style="text-align: right;">0.0018654</td>
-<td style="text-align: right;">-31.41160</td>
+<td style="text-align: right;">0.0014956</td>
+<td style="text-align: right;">-38.77260</td>
 </tr>
 </tbody>
 </table>
@@ -919,13 +925,13 @@ Moran I statistic       Expectation          Variance
 <div class="cell-output cell-output-stdout">
 <pre><code>Impact measures (lag, exact):
                            Direct     Indirect        Total
-income_10k dy/dx      0.005466356  0.003014804  0.008481160
-density_1k dy/dx     -0.009279897 -0.005118047 -0.014397945
-pct_black dy/dx       0.002574195  0.001419719  0.003993914
-pct_no_vehicle dy/dx -0.002161612 -0.001192172 -0.003353783</code></pre>
+income_10k dy/dx      0.004775351  0.002523657  0.007299008
+density_1k dy/dx     -0.009185209 -0.004854160 -0.014039369
+pct_black dy/dx       0.002398328  0.001267458  0.003665786
+pct_no_vehicle dy/dx -0.002529024 -0.001336528 -0.003865551</code></pre>
 </div>
 </div></div>
-<p>Does geographic location of a neighborhood matter when explaining its access to pharmacies?</p>
+<p>Which neighborhood characteristics are associated with geographic pharmacy accessibility, and do these associations persist after accounting for spatial dependence?</p>
 <p>OLS regression tried explaining walking distance using four variables: - Median household income - Population density - Percentage of Black residents - Percentage of households without a vehicle</p>
 <p>Conclusions for research question #1:</p>
 <ul>
@@ -935,9 +941,8 @@ pct_no_vehicle dy/dx -0.002161612 -0.001192172 -0.003353783</code></pre>
 <li>Neighborhoods with lower vehicle ownership tend to have shorter walking distances, although this relationship weakens after accounting for spatial dependence.</li>
 <li>Spatial regression improves model fit and substantially reduces residual spatial autocorrelation.</li>
 </ul>
-</section>
-<section id="research-question-2" class="level1">
-<h1>RESEARCH QUESTION 2</h1>
+<section id="research-question-2-blood-pressure-medication-use" class="level2">
+<h2 class="anchored" data-anchor-id="research-question-2-blood-pressure-medication-use">Research Question 2: Blood Pressure Medication Use</h2>
 <p>Is geographic pharmacy accessibility associated with blood pressure medication use, after accounting for socioeconomic and demographic characteristics?</p>
 <p>Among adults diagnosed with hypertension (HT), which neighborhood characteristics are associated with higher or lower rates of blood pressure medication use?</p>
 <div class="cell-container"><div class="cell-decorator"><pre>In [16]:</pre></div><div class="cell">
@@ -954,18 +959,18 @@ lm(formula = bp_medication ~ walking_distance_miles, data = dc_analysis)
 
 Residuals:
     Min      1Q  Median      3Q     Max 
--49.333  -2.830   1.310   4.742  12.794 
+-47.711  -2.490   1.265   4.592  12.933 
 
 Coefficients:
                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)              63.143      1.143  55.248  &lt; 2e-16 ***
-walking_distance_miles   12.727      2.011   6.329 1.58e-09 ***
+(Intercept)              62.901      1.130  55.646  &lt; 2e-16 ***
+walking_distance_miles   13.518      2.034   6.648 2.75e-10 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 7.812 on 201 degrees of freedom
-Multiple R-squared:  0.1662,    Adjusted R-squared:  0.162 
-F-statistic: 40.05 on 1 and 201 DF,  p-value: 1.58e-09</code></pre>
+Residual standard error: 7.746 on 201 degrees of freedom
+Multiple R-squared:  0.1802,    Adjusted R-squared:  0.1761 
+F-statistic: 44.19 on 1 and 201 DF,  p-value: 2.747e-10</code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [17]:</pre></div><div class="cell">
@@ -1011,19 +1016,19 @@ lm(formula = bp_medication ~ walking_distance_miles + hypertension,
 
 Residuals:
     Min      1Q  Median      3Q     Max 
--39.076  -2.085   0.482   3.347   9.782 
+-39.016  -2.231   0.435   3.195   9.757 
 
 Coefficients:
                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            50.17850    1.29060   38.88   &lt;2e-16 ***
-walking_distance_miles  1.75883    1.69164    1.04      0.3    
-hypertension            0.64261    0.04867   13.20   &lt;2e-16 ***
+(Intercept)            50.10801    1.28694  38.936   &lt;2e-16 ***
+walking_distance_miles  2.56141    1.71811   1.491    0.138    
+hypertension            0.63212    0.04847  13.042   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 5.725 on 200 degrees of freedom
-Multiple R-squared:  0.5545,    Adjusted R-squared:   0.55 
-F-statistic: 124.4 on 2 and 200 DF,  p-value: &lt; 2.2e-16</code></pre>
+Residual standard error: 5.708 on 200 degrees of freedom
+Multiple R-squared:  0.557, Adjusted R-squared:  0.5525 
+F-statistic: 125.7 on 2 and 200 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 </div></div>
 <p>Geographic proximity to pharmacies appears to have limited explanatory power for blood pressure medication use after accounting for hypertension prevalence.</p>
@@ -1043,21 +1048,21 @@ lm(formula = bp_medication ~ hypertension + walking_distance_miles +
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--17.5945  -1.6356   0.1223   1.9394   9.8547 
+-17.6288  -1.6510   0.1577   1.9411   9.7401 
 
 Coefficients:
                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            48.95765    0.79579  61.521   &lt;2e-16 ***
-hypertension            0.89813    0.03717  24.163   &lt;2e-16 ***
-walking_distance_miles  0.87763    1.03945   0.844      0.4    
-pct_poverty_adj        -0.34492    0.02515 -13.714   &lt;2e-16 ***
+(Intercept)            48.95083    0.79540  61.543   &lt;2e-16 ***
+hypertension            0.89583    0.03721  24.073   &lt;2e-16 ***
+walking_distance_miles  1.01832    1.05794   0.963    0.337    
+pct_poverty_adj        -0.34401    0.02521 -13.646   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 3.434 on 197 degrees of freedom
+Residual standard error: 3.432 on 197 degrees of freedom
   (2 observations deleted due to missingness)
-Multiple R-squared:  0.8065,    Adjusted R-squared:  0.8036 
-F-statistic: 273.7 on 3 and 197 DF,  p-value: &lt; 2.2e-16</code></pre>
+Multiple R-squared:  0.8067,    Adjusted R-squared:  0.8038 
+F-statistic: 274.1 on 3 and 197 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 </div></div>
 <p>HT + distance + poverty predicting BP med use: R-squared went way up (0.81)</p>
@@ -1077,20 +1082,20 @@ lm(formula = bp_medication ~ hypertension + walking_distance_miles +
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--25.9005  -2.0090   0.1114   2.3542  13.0033 
+-26.0146  -2.0216   0.1599   2.3098  12.9720 
 
 Coefficients:
-                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            50.112736   0.910268  55.053   &lt;2e-16 ***
-hypertension            1.030659   0.043818  23.521   &lt;2e-16 ***
-walking_distance_miles -0.006248   1.199524  -0.005    0.996    
-uninsured              -1.486477   0.104316 -14.250   &lt;2e-16 ***
+                       Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept)            50.07988    0.91006  55.029   &lt;2e-16 ***
+hypertension            1.02466    0.04406  23.254   &lt;2e-16 ***
+walking_distance_miles  0.35889    1.22485   0.293     0.77    
+uninsured              -1.48253    0.10458 -14.176   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 Residual standard error: 4.037 on 199 degrees of freedom
-Multiple R-squared:  0.7795,    Adjusted R-squared:  0.7762 
-F-statistic: 234.5 on 3 and 199 DF,  p-value: &lt; 2.2e-16</code></pre>
+Multiple R-squared:  0.7796,    Adjusted R-squared:  0.7762 
+F-statistic: 234.6 on 3 and 199 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 </div></div>
 <p>R-squared: 0.78</p>
@@ -1110,20 +1115,20 @@ lm(formula = bp_medication ~ hypertension + walking_distance_miles +
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--15.8246  -1.1169   0.2005   1.5254   8.5847 
+-15.8139  -1.1297   0.2051   1.5157   8.5860 
 
 Coefficients:
                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            45.75098    0.63398  72.164   &lt;2e-16 ***
-hypertension            1.16551    0.03043  38.297   &lt;2e-16 ***
-walking_distance_miles -0.27797    0.80493  -0.345     0.73    
-lack_transportation    -0.99923    0.03797 -26.317   &lt;2e-16 ***
+(Intercept)            45.75118    0.63338  72.234   &lt;2e-16 ***
+hypertension            1.16639    0.03074  37.944   &lt;2e-16 ***
+walking_distance_miles -0.32244    0.82335  -0.392    0.696    
+lack_transportation    -0.99996    0.03813 -26.224   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 Residual standard error: 2.711 on 199 degrees of freedom
 Multiple R-squared:  0.9006,    Adjusted R-squared:  0.8991 
-F-statistic: 600.7 on 3 and 199 DF,  p-value: &lt; 2.2e-16</code></pre>
+F-statistic: 600.8 on 3 and 199 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 </div></div>
 <p>R-squared: 0.9</p>
@@ -1147,30 +1152,30 @@ lm(formula = bp_medication ~ hypertension + walking_distance_miles +
 
 Residuals:
      Min       1Q   Median       3Q      Max 
--15.9469  -1.2430   0.2018   1.3067   8.3315 
+-15.9212  -1.2097   0.2056   1.2971   8.3077 
 
 Coefficients:
                        Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            45.89765    0.70962  64.679   &lt;2e-16 ***
-hypertension            1.13516    0.03422  33.175   &lt;2e-16 ***
-walking_distance_miles -0.01191    0.79032  -0.015    0.988    
-pct_poverty_adj        -0.02273    0.03257  -0.698    0.486    
-uninsured               0.12255    0.13064   0.938    0.349    
-lack_transportation    -0.98472    0.10065  -9.784   &lt;2e-16 ***
+(Intercept)            45.89983    0.70935  64.707   &lt;2e-16 ***
+hypertension            1.13820    0.03451  32.978   &lt;2e-16 ***
+walking_distance_miles -0.16128    0.80706  -0.200    0.842    
+pct_poverty_adj        -0.02282    0.03256  -0.701    0.484    
+uninsured               0.12262    0.13063   0.939    0.349    
+lack_transportation    -0.98648    0.10085  -9.782   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-Residual standard error: 2.6 on 195 degrees of freedom
+Residual standard error: 2.599 on 195 degrees of freedom
   (2 observations deleted due to missingness)
-Multiple R-squared:  0.8902,    Adjusted R-squared:  0.8874 
-F-statistic: 316.3 on 5 and 195 DF,  p-value: &lt; 2.2e-16</code></pre>
+Multiple R-squared:  0.8903,    Adjusted R-squared:  0.8874 
+F-statistic: 316.4 on 5 and 195 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>car<span class="sc">::</span><span class="fu">vif</span>(ols_bp_full)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>          hypertension walking_distance_miles        pct_poverty_adj 
-              3.127510               1.388317               4.803073 
+              3.182551               1.394058               4.800261 
              uninsured    lack_transportation 
-              6.040018              12.624172 </code></pre>
+              6.039791              12.677359 </code></pre>
 </div>
 </div></div>
 <p>Lack of transportation has high collinearity with other predictors</p>
@@ -1228,37 +1233,37 @@ F-statistic: 316.3 on 5 and 195 DF,  p-value: &lt; 2.2e-16</code></pre>
 <tr class="odd">
 <td style="text-align: left;">Baseline</td>
 <td style="text-align: right;">201</td>
-<td style="text-align: right;">0.6217533</td>
-<td style="text-align: right;">0.6179327</td>
-<td style="text-align: right;">1205.0773</td>
+<td style="text-align: right;">0.6239866</td>
+<td style="text-align: right;">0.6201885</td>
+<td style="text-align: right;">1203.8870</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Poverty</td>
 <td style="text-align: right;">201</td>
-<td style="text-align: right;">0.8064980</td>
-<td style="text-align: right;">0.8035512</td>
-<td style="text-align: right;">1072.3554</td>
+<td style="text-align: right;">0.8067068</td>
+<td style="text-align: right;">0.8037633</td>
+<td style="text-align: right;">1072.1383</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Insurance</td>
 <td style="text-align: right;">201</td>
-<td style="text-align: right;">0.7908684</td>
-<td style="text-align: right;">0.7876836</td>
-<td style="text-align: right;">1087.9682</td>
+<td style="text-align: right;">0.7910666</td>
+<td style="text-align: right;">0.7878849</td>
+<td style="text-align: right;">1087.7776</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Transportation</td>
 <td style="text-align: right;">201</td>
-<td style="text-align: right;">0.8894378</td>
-<td style="text-align: right;">0.8877541</td>
-<td style="text-align: right;">959.8537</td>
+<td style="text-align: right;">0.8894573</td>
+<td style="text-align: right;">0.8877739</td>
+<td style="text-align: right;">959.8182</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Full</td>
 <td style="text-align: right;">201</td>
-<td style="text-align: right;">0.8902379</td>
-<td style="text-align: right;">0.8874235</td>
-<td style="text-align: right;">962.3939</td>
+<td style="text-align: right;">0.8902602</td>
+<td style="text-align: right;">0.8874464</td>
+<td style="text-align: right;">962.3530</td>
 </tr>
 </tbody>
 </table>
@@ -1267,9 +1272,10 @@ F-statistic: 316.3 on 5 and 195 DF,  p-value: &lt; 2.2e-16</code></pre>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>car<span class="sc">::</span><span class="fu">vif</span>(bp_models<span class="sc">$</span>Transportation)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>          hypertension walking_distance_miles    lack_transportation 
-              3.038129               1.387142               2.455282 </code></pre>
+              3.086700               1.393722               2.485354 </code></pre>
 </div>
 </div></div>
+</section>
 <section id="spatial-autocorrelation" class="level2">
 <h2 class="anchored" data-anchor-id="spatial-autocorrelation">Spatial Autocorrelation</h2>
 <div class="cell-container"><div class="cell-decorator"><pre>In [24]:</pre></div><div class="cell">
@@ -1292,21 +1298,21 @@ lm(formula = bp_medication ~ hypertension + walking_distance_miles +
     lack_transportation, data = bp_regression, na.action = na.fail)
 
 Residuals:
-     Min       1Q   Median       3Q      Max 
--16.4144  -1.2602   0.2415   1.5087   8.2527 
+    Min      1Q  Median      3Q     Max 
+-16.390  -1.210   0.225   1.517   8.229 
 
 Coefficients:
-                         Estimate Std. Error t value Pr(&gt;|t|)    
-(Intercept)            46.0937065  0.6335408   72.76   &lt;2e-16 ***
-hypertension            1.1391462  0.0336753   33.83   &lt;2e-16 ***
-walking_distance_miles -0.0003275  0.7888208    0.00        1    
-lack_transportation    -0.9679657  0.0443219  -21.84   &lt;2e-16 ***
+                       Estimate Std. Error t value Pr(&gt;|t|)    
+(Intercept)            46.09585    0.63339  72.776   &lt;2e-16 ***
+hypertension            1.14221    0.03394  33.653   &lt;2e-16 ***
+walking_distance_miles -0.15028    0.80579  -0.187    0.852    
+lack_transportation    -0.96984    0.04459 -21.751   &lt;2e-16 ***
 ---
 Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 Residual standard error: 2.596 on 197 degrees of freedom
-Multiple R-squared:  0.8894,    Adjusted R-squared:  0.8878 
-F-statistic: 528.3 on 3 and 197 DF,  p-value: &lt; 2.2e-16</code></pre>
+Multiple R-squared:  0.8895,    Adjusted R-squared:  0.8878 
+F-statistic: 528.4 on 3 and 197 DF,  p-value: &lt; 2.2e-16</code></pre>
 </div>
 </div></div>
 <div class="cell-container"><div class="cell-decorator"><pre>In [25]:</pre></div><div class="cell">
@@ -1380,11 +1386,11 @@ walking_distance_miles + lack_transportation, data = bp_regression,
 na.action = na.fail)
 weights: bp_weights
 
-Moran I statistic standard deviate = 5.6425, p-value = 8.381e-09
+Moran I statistic standard deviate = 5.6717, p-value = 7.069e-09
 alternative hypothesis: greater
 sample estimates:
 Observed Moran I      Expectation         Variance 
-     0.221789804     -0.011630730      0.001711347 </code></pre>
+     0.223053443     -0.011600671      0.001711699 </code></pre>
 </div>
 </div></div>
 <p>Our predictors explained much of the variation in medication use, but the errors are still geographically clustered.</p>
@@ -1408,28 +1414,28 @@ Call:lagsarlm(formula = formula(ols_bp_final), data = bp_regression,
 
 Residuals:
       Min        1Q    Median        3Q       Max 
--15.77479  -1.18446   0.17772   1.34804   7.09621 
+-15.76711  -1.15278   0.14405   1.34427   7.08384 
 
 Type: lag 
 Coefficients: (asymptotic standard errors) 
                         Estimate Std. Error  z value Pr(&gt;|z|)
-(Intercept)            50.990451   2.963108  17.2084   &lt;2e-16
-hypertension            1.183992   0.043343  27.3169   &lt;2e-16
-walking_distance_miles  0.204784   0.781166   0.2622   0.7932
-lack_transportation    -0.991395   0.045072 -21.9958   &lt;2e-16
+(Intercept)            50.912385   2.963915  17.1774   &lt;2e-16
+hypertension            1.186079   0.043516  27.2559   &lt;2e-16
+walking_distance_miles  0.060375   0.797984   0.0757   0.9397
+lack_transportation    -0.992497   0.045292 -21.9132   &lt;2e-16
 
-Rho: -0.086873, LR test value: 2.8866, p-value: 0.08932
-Asymptotic standard error: 0.052105
-    z-value: -1.6673, p-value: 0.095457
-Wald statistic: 2.7798, p-value: 0.095457
+Rho: -0.085432, LR test value: 2.7886, p-value: 0.094939
+Asymptotic standard error: 0.052108
+    z-value: -1.6395, p-value: 0.10111
+Wald statistic: 2.688, p-value: 0.10111
 
-Log likelihood: -473.4835 for lag model
-ML residual variance (sigma squared): 6.502, (sigma: 2.5499)
+Log likelihood: -473.5148 for lag model
+ML residual variance (sigma squared): 6.5043, (sigma: 2.5504)
 Number of observations: 201 
 Number of parameters estimated: 6 
-AIC: 958.97, (AIC for lm: 959.85)
+AIC: 959.03, (AIC for lm: 959.82)
 LM test for residual autocorrelation
-test value: 50.263, p-value: 1.3447e-12</code></pre>
+test value: 50.364, p-value: 1.2771e-12</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb80"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a>sem_bp <span class="ot">&lt;-</span> <span class="fu">errorsarlm</span>(</span>
 <span id="cb80-2"><a href="#cb80-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">formula</span>(ols_bp_final),</span>
@@ -1446,26 +1452,26 @@ Call:errorsarlm(formula = formula(ols_bp_final), data = bp_regression,
 
 Residuals:
       Min        1Q    Median        3Q       Max 
--15.73501  -1.01407   0.18257   1.03673   9.34499 
+-15.72817  -0.98448   0.18646   1.03059   9.33418 
 
 Type: error 
 Coefficients: (asymptotic standard errors) 
                         Estimate Std. Error  z value Pr(&gt;|z|)
-(Intercept)            41.551953   1.040969  39.9166   &lt;2e-16
-hypertension            1.289326   0.037250  34.6125   &lt;2e-16
-walking_distance_miles -0.154077   0.729832  -0.2111   0.8328
-lack_transportation    -0.916354   0.042796 -21.4122   &lt;2e-16
+(Intercept)            41.592091   1.038001  40.0694   &lt;2e-16
+hypertension            1.293222   0.037378  34.5986   &lt;2e-16
+walking_distance_miles -0.446693   0.742937  -0.6013   0.5477
+lack_transportation    -0.918317   0.042871 -21.4207   &lt;2e-16
 
-Lambda: 0.73944, LR test value: 42.731, p-value: 6.2796e-11
-Asymptotic standard error: 0.056598
-    z-value: 13.065, p-value: &lt; 2.22e-16
-Wald statistic: 170.68, p-value: &lt; 2.22e-16
+Lambda: 0.73841, LR test value: 43.012, p-value: 5.4409e-11
+Asymptotic standard error: 0.05674
+    z-value: 13.014, p-value: &lt; 2.22e-16
+Wald statistic: 169.36, p-value: &lt; 2.22e-16
 
-Log likelihood: -453.5611 for error model
-ML residual variance (sigma squared): 4.672, (sigma: 2.1615)
+Log likelihood: -453.4032 for error model
+ML residual variance (sigma squared): 4.667, (sigma: 2.1603)
 Number of observations: 201 
 Number of parameters estimated: 6 
-AIC: 919.12, (AIC for lm: 959.85)</code></pre>
+AIC: 918.81, (AIC for lm: 959.82)</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb82"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb82-1"><a href="#cb82-1" aria-hidden="true" tabindex="-1"></a><span class="fu">AIC</span>(ols_bp_final, sar_bp, sem_bp)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
@@ -1482,17 +1488,17 @@ AIC: 919.12, (AIC for lm: 959.85)</code></pre>
 <tr class="odd">
 <td style="text-align: left;">ols_bp_final</td>
 <td style="text-align: right;">5</td>
-<td style="text-align: right;">959.8537</td>
+<td style="text-align: right;">959.8182</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">sar_bp</td>
 <td style="text-align: right;">6</td>
-<td style="text-align: right;">958.9671</td>
+<td style="text-align: right;">959.0296</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">sem_bp</td>
 <td style="text-align: right;">6</td>
-<td style="text-align: right;">919.1223</td>
+<td style="text-align: right;">918.8063</td>
 </tr>
 </tbody>
 </table>
@@ -1540,18 +1546,18 @@ AIC: 919.12, (AIC for lm: 959.85)</code></pre>
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">OLS</td>
-<td style="text-align: right;">0.2217898</td>
-<td style="text-align: right;">959.8537</td>
+<td style="text-align: right;">0.2230534</td>
+<td style="text-align: right;">959.8182</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">SAR</td>
-<td style="text-align: right;">0.2720664</td>
-<td style="text-align: right;">958.9671</td>
+<td style="text-align: right;">0.2723109</td>
+<td style="text-align: right;">959.0296</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">SEM</td>
-<td style="text-align: right;">-0.0561055</td>
-<td style="text-align: right;">919.1223</td>
+<td style="text-align: right;">-0.0563493</td>
+<td style="text-align: right;">918.8063</td>
 </tr>
 </tbody>
 </table>
@@ -1608,33 +1614,33 @@ AIC: 919.12, (AIC for lm: 959.85)</code></pre>
 <tbody>
 <tr class="odd">
 <td style="text-align: left;">hypertension</td>
-<td style="text-align: right;">12.8932570</td>
-<td style="text-align: right;">0.3725030</td>
-<td style="text-align: right;">34.6124873</td>
+<td style="text-align: right;">12.9322226</td>
+<td style="text-align: right;">0.3737783</td>
+<td style="text-align: right;">34.5986470</td>
 <td style="text-align: right;">0.0000000</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">12.163151</td>
-<td style="text-align: right;">13.623363</td>
+<td style="text-align: right;">12.199617</td>
+<td style="text-align: right;">13.664828</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">walking_distance_miles</td>
-<td style="text-align: right;">-0.1540768</td>
-<td style="text-align: right;">0.7298319</td>
-<td style="text-align: right;">-0.2111128</td>
-<td style="text-align: right;">0.8327993</td>
+<td style="text-align: right;">-0.4466925</td>
+<td style="text-align: right;">0.7429369</td>
+<td style="text-align: right;">-0.6012523</td>
+<td style="text-align: right;">0.5476719</td>
 <td style="text-align: right;">1</td>
-<td style="text-align: right;">-1.584547</td>
-<td style="text-align: right;">1.276394</td>
+<td style="text-align: right;">-1.902849</td>
+<td style="text-align: right;">1.009464</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">lack_transportation</td>
-<td style="text-align: right;">-9.1635388</td>
-<td style="text-align: right;">0.4279586</td>
-<td style="text-align: right;">-21.4122104</td>
+<td style="text-align: right;">-9.1831744</td>
+<td style="text-align: right;">0.4287051</td>
+<td style="text-align: right;">-21.4207238</td>
 <td style="text-align: right;">0.0000000</td>
 <td style="text-align: right;">10</td>
-<td style="text-align: right;">-10.002338</td>
-<td style="text-align: right;">-8.324740</td>
+<td style="text-align: right;">-10.023437</td>
+<td style="text-align: right;">-8.342912</td>
 </tr>
 </tbody>
 </table>
